@@ -92,6 +92,12 @@ type VariantDraft = {
   cost_price: string;
 };
 type ListingSource = { title: string; url: string };
+type ListingChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  sources?: ListingSource[];
+};
 type ProductListingDraft = {
   name: string;
   description: string;
@@ -104,6 +110,8 @@ type ProductListingDraft = {
 type ProductListingResult = {
   draft: ProductListingDraft;
   sources: ListingSource[];
+  reply: string;
+  hasDraft: boolean;
   error?: string;
 };
 type AdditionalCostOption = {
@@ -1994,6 +2002,8 @@ function ProductsPage({
   const [selectedCategory, setSelectedCategory] = useState("");
   const [researchOnline, setResearchOnline] = useState(false);
   const [aiResult, setAiResult] = useState<ProductListingResult | null>(null);
+  const [chatMessages, setChatMessages] = useState<ListingChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
   const [drafts, setDrafts] = useState<VariantDraft[]>([]);
   const [sizes, setSizes] = useState("S, M, L");
@@ -2027,6 +2037,8 @@ function ProductsPage({
     );
     setResearchOnline(false);
     setAiResult(null);
+    setChatMessages([]);
+    setChatInput("");
     if (item) {
       const saved = variants.filter((v) => v.product_id === item.id);
       const sizeList = [...new Set(saved.map((v) => v.size))].join(", ");
@@ -2121,7 +2133,24 @@ function ProductsPage({
     }
     setEditing(item ?? false);
   }
-  async function draftWithAi() {
+  async function sendAssistantMessage() {
+    const message = chatInput.trim();
+    if (!message || aiBusy) return;
+    const userMessage: ListingChatMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: message,
+    };
+    const conversation = [...chatMessages, userMessage].slice(-8);
+    setChatMessages(conversation);
+    setChatInput("");
+
+    const respondInChat = (content: string) => {
+      setChatMessages([
+        ...conversation,
+        { id: crypto.randomUUID(), role: "assistant", content },
+      ]);
+    };
     const form = formRef.current;
     const imageInput = form?.querySelector<HTMLInputElement>(
       'input[name="photos"]',
@@ -2134,18 +2163,18 @@ function ProductsPage({
     const sellingPrice = Number(globalSellingPrice);
     const costPrice = Number(globalCostPrice);
     if (!image) {
-      say("Choose a product photo before drafting with AI.");
+      respondInChat("Please attach a product photo first so I can inspect it.");
       return;
     }
     if (
       !["image/jpeg", "image/png", "image/webp"].includes(image.type) ||
       image.size > 5 * 1024 * 1024
     ) {
-      say("The AI photo must be JPEG, PNG, or WebP and under 5 MB.");
+      respondInChat("Please use a JPEG, PNG, or WebP photo under 5 MB.");
       return;
     }
     if (!selectedCategory.trim() || !sizeList.length) {
-      say("Choose a category and enter at least one size before drafting.");
+      respondInChat("Please choose a category and enter at least one size first.");
       return;
     }
     if (
@@ -2155,7 +2184,7 @@ function ProductsPage({
       !Number.isFinite(costPrice) ||
       costPrice < 0
     ) {
-      say("Enter a valid selling price and cost price before drafting.");
+      respondInChat("Please enter a valid selling price and cost price first.");
       return;
     }
 
@@ -2167,56 +2196,80 @@ function ProductsPage({
       body.append("category", selectedCategory.trim());
       body.append("sizes", sizeList.join(", "));
       body.append("researchOnline", String(researchOnline));
+      body.append("messages", JSON.stringify(conversation));
+      body.append("currentName", productName);
+      body.append("currentDescription", productDescription);
+      body.append("currentColors", colors);
       const { data, error } = await supabase.functions.invoke<ProductListingResult>(
         "draft-product-listing",
         { body },
       );
-      if (error || !data?.draft) {
-        say(data?.error ?? error?.message ?? "Could not draft this listing.");
+      if (error || !data) {
+        respondInChat(
+          data?.error ??
+            error?.message ??
+            "I couldn't reach the listing service. Please try again.",
+        );
         return;
       }
 
-      const draft = data.draft;
-      const detectedColors = Array.isArray(draft.colors)
-        ? [...new Set(
-            draft.colors
-              .filter((color): color is string => typeof color === "string")
-              .map((color) => color.trim())
-              .filter(Boolean),
-          )]
-        : [];
-      setProductName(draft.name);
-      setProductDescription(draft.description);
-      setColors(detectedColors.join(", "));
-      setColorImageMap(detectedColors);
-      setOrderedSizeOptions(sizeList);
-      setGlobalStock("");
-      setDrafts(
-        detectedColors.flatMap((color) =>
-          sizeList.map((size) => ({
-            size,
-            color,
-            stock: "",
-            selling_price: globalSellingPrice,
-            cost_price: globalCostPrice,
-          })),
-        ),
-      );
-      setAiResult({
-        ...data,
-        draft: { ...draft, colors: detectedColors },
-        sources: Array.isArray(data.sources) ? data.sources : [],
-      });
-      if (!detectedColors.length) {
-        say("Draft created, but AI could not confidently identify a color. Add one before saving.");
-      } else {
-        say("AI draft ready. Review the details and enter stock for every variant.");
+      if (data.hasDraft) {
+        const draft = data.draft;
+        const detectedColors = Array.isArray(draft.colors)
+          ? [...new Set(
+              draft.colors
+                .filter((color): color is string => typeof color === "string")
+                .map((color) => color.trim())
+                .filter(Boolean),
+            )]
+          : [];
+        const existingVariants = new Map(
+          drafts.map((variant) => [
+            `${variant.size}\u0000${variant.color}`,
+            variant,
+          ]),
+        );
+        setProductName(draft.name);
+        setProductDescription(draft.description);
+        setColors(detectedColors.join(", "));
+        setColorImageMap(detectedColors);
+        setOrderedSizeOptions(sizeList);
+        if (!aiResult) setGlobalStock("");
+        setDrafts(
+          detectedColors.flatMap((color) =>
+            sizeList.map((size) => {
+                const previous = existingVariants.get(`${size}\u0000${color}`);
+                return {
+                  size,
+                  color,
+                  stock: aiResult ? previous?.stock ?? "" : "",
+                  selling_price:
+                    previous?.selling_price ?? globalSellingPrice,
+                  cost_price: previous?.cost_price ?? globalCostPrice,
+                };
+            }),
+          ),
+        );
+        setAiResult({
+          ...data,
+          draft: { ...draft, colors: detectedColors },
+          sources: Array.isArray(data.sources) ? data.sources : [],
+        });
       }
+      setChatMessages([
+        ...conversation,
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          content: data.reply || "I’ve updated the product draft for you.",
+          sources: Array.isArray(data.sources) ? data.sources : [],
+        },
+      ]);
     } catch (error) {
-      say(
+      respondInChat(
         error instanceof Error
-          ? `AI draft failed: ${error.message}`
-          : "AI draft failed. Please try again.",
+          ? `I couldn't complete that: ${error.message}`
+          : "I couldn't complete that request. Please try again.",
       );
     } finally {
       setAiBusy(false);
@@ -3195,59 +3248,101 @@ function ProductsPage({
               />
             </label>
             {!current && (
-              <div className="admin-form-wide">
-                <p className="photo-hint">
-                  AI analyzes the first photo. It sends the photo to OpenAI;
-                  product research searches using text, not reverse-image
-                  search. Your prices and cost are not sent to the AI.
-                </p>
-                <label className="admin-check">
-                  <input
-                    type="checkbox"
-                    checked={researchOnline}
-                    onChange={(event) =>
-                      setResearchOnline(event.target.checked)
-                    }
-                  />{" "}
-                  Research this product online and show sources
-                </label>
-                <button
-                  type="button"
-                  className="a-button dark"
-                  disabled={aiBusy || busy}
-                  onClick={() => void draftWithAi()}
-                >
-                  {aiBusy ? "Researching and drafting…" : "Draft with AI"}
-                </button>
-                {aiResult && (
-                  <div className="admin-data-notice">
-                    <strong>AI draft — review before saving</strong>
-                    <p>
-                      Detected color confidence:{" "}
-                      {aiResult.draft.colorConfidence}.{" "}
-                      {aiResult.draft.productMatch
-                        ? `Possible product match: ${aiResult.draft.productMatch} (${aiResult.draft.matchConfidence} confidence).`
-                        : "No exact product match was verified."}
-                    </p>
-                    {aiResult.draft.researchSummary && (
-                      <p>{aiResult.draft.researchSummary}</p>
-                    )}
-                    {aiResult.sources.length > 0 && (
-                      <ul>
-                        {aiResult.sources.map((source) => (
-                          <li key={source.url}>
-                            <a
-                              href={source.url}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {source.title || source.url}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+              <div className="admin-form-wide ai-listing-assistant">
+                <div className="ai-listing-assistant-head">
+                  <div>
+                    <strong>WearWise AI assistant</strong>
+                    <span>Product listing help</span>
                   </div>
+                  <label className="admin-check">
+                    <input
+                      type="checkbox"
+                      checked={researchOnline}
+                      onChange={(event) =>
+                        setResearchOnline(event.target.checked)
+                      }
+                    />{" "}
+                    Research online
+                  </label>
+                </div>
+                <p className="photo-hint">
+                  The assistant analyzes your first photo with OpenAI. Online
+                  research uses text searches, not reverse-image search. Your
+                  price and cost fields are not sent; text you type in chat is
+                  sent to OpenAI.
+                </p>
+                <div className="ai-chat-transcript" aria-live="polite">
+                  {chatMessages.length === 0 ? (
+                    <div className="ai-chat-message assistant">
+                      Add the photo and product details above, then tell me
+                      what you need. For example: “Draft a listing and research
+                      the exact product name.”
+                    </div>
+                  ) : (
+                    chatMessages.map((message) => (
+                      <div
+                        key={message.id}
+                        className={`ai-chat-message ${message.role}`}
+                      >
+                        <p>{message.content}</p>
+                        {message.sources && message.sources.length > 0 && (
+                          <ul>
+                            {message.sources.map((source) => (
+                              <li key={source.url}>
+                                <a
+                                  href={source.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  {source.title || source.url}
+                                </a>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    ))
+                  )}
+                  {aiBusy && (
+                    <div className="ai-chat-message assistant">
+                      Thinking and checking the product details…
+                    </div>
+                  )}
+                </div>
+                <div className="ai-chat-composer">
+                  <textarea
+                    aria-label="Message the WearWise AI assistant"
+                    placeholder="Ask for a listing, product research, or a revision…"
+                    rows={2}
+                    maxLength={1200}
+                    value={chatInput}
+                    onChange={(event) => setChatInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        void sendAssistantMessage();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="a-button dark"
+                    disabled={aiBusy || busy || !chatInput.trim()}
+                    onClick={() => void sendAssistantMessage()}
+                  >
+                    {aiBusy ? "Working…" : "Send"}
+                  </button>
+                </div>
+                {aiResult && (
+                  <p className="photo-hint">
+                    Draft fields have been updated above. Review them and enter
+                    stock for each size/color variant before saving or
+                    publishing.
+                    {aiResult.draft.productMatch
+                      ? ` Possible match: ${aiResult.draft.productMatch} (${aiResult.draft.matchConfidence} confidence).`
+                      : " No exact product match was verified."}
+                    {" "}Color confidence: {aiResult.draft.colorConfidence}.
+                  </p>
                 )}
               </div>
             )}
