@@ -4,6 +4,9 @@ verify_jwt = false
 [functions.create-store-order]
 verify_jwt = false
 
+[functions.draft-product-listing]
+verify_jwt = true
+
 [functions.initialize-payment]
 verify_jwt = false
 

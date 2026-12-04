@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 
 type AdminPage =
@@ -91,6 +91,21 @@ type VariantDraft = {
   selling_price: string;
   cost_price: string;
 };
+type ListingSource = { title: string; url: string };
+type ProductListingDraft = {
+  name: string;
+  description: string;
+  colors: string[];
+  colorConfidence: "high" | "medium" | "low";
+  productMatch: string;
+  matchConfidence: "high" | "medium" | "low" | "unknown";
+  researchSummary: string;
+};
+type ProductListingResult = {
+  draft: ProductListingDraft;
+  sources: ListingSource[];
+  error?: string;
+};
 type AdditionalCostOption = {
   id: string;
   name: string;
@@ -146,8 +161,6 @@ type Payment = {
   } | null;
 };
 type Delivery = {
-  campus_handoff_fee: number | string;
-  sister_office_handoff_fee: number | string;
   free_delivery_areas: string[];
 } | null;
 type DeliveryArea = {
@@ -1973,8 +1986,15 @@ function ProductsPage({
 }) {
   const [editing, setEditing] = useState<StoreItem | null | false>(null);
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
   const [tab, setTab] = useState("Shop Products");
   const [search, setSearch] = useState("");
+  const [productName, setProductName] = useState("");
+  const [productDescription, setProductDescription] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [researchOnline, setResearchOnline] = useState(false);
+  const [aiResult, setAiResult] = useState<ProductListingResult | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [drafts, setDrafts] = useState<VariantDraft[]>([]);
   const [sizes, setSizes] = useState("S, M, L");
   const [colors, setColors] = useState("Black");
@@ -2000,6 +2020,13 @@ function ProductsPage({
       r.category.toLowerCase().includes(search.toLowerCase()),
   );
   function openEditor(item: StoreItem | null = null) {
+    setProductName(item?.name ?? "");
+    setProductDescription(item?.description ?? "");
+    setSelectedCategory(
+      item?.category ?? categories.find((category) => category.status === "active")?.name ?? "",
+    );
+    setResearchOnline(false);
+    setAiResult(null);
     if (item) {
       const saved = variants.filter((v) => v.product_id === item.id);
       const sizeList = [...new Set(saved.map((v) => v.size))].join(", ");
@@ -2094,6 +2121,107 @@ function ProductsPage({
     }
     setEditing(item ?? false);
   }
+  async function draftWithAi() {
+    const form = formRef.current;
+    const imageInput = form?.querySelector<HTMLInputElement>(
+      'input[name="photos"]',
+    );
+    const image = imageInput?.files?.[0];
+    const sizeList = sizes
+      .split(",")
+      .map((size) => size.trim())
+      .filter(Boolean);
+    const sellingPrice = Number(globalSellingPrice);
+    const costPrice = Number(globalCostPrice);
+    if (!image) {
+      say("Choose a product photo before drafting with AI.");
+      return;
+    }
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(image.type) ||
+      image.size > 5 * 1024 * 1024
+    ) {
+      say("The AI photo must be JPEG, PNG, or WebP and under 5 MB.");
+      return;
+    }
+    if (!selectedCategory.trim() || !sizeList.length) {
+      say("Choose a category and enter at least one size before drafting.");
+      return;
+    }
+    if (
+      !Number.isFinite(sellingPrice) ||
+      sellingPrice <= 0 ||
+      globalCostPrice.trim() === "" ||
+      !Number.isFinite(costPrice) ||
+      costPrice < 0
+    ) {
+      say("Enter a valid selling price and cost price before drafting.");
+      return;
+    }
+
+    setAiBusy(true);
+    setAiResult(null);
+    try {
+      const body = new FormData();
+      body.append("image", image);
+      body.append("category", selectedCategory.trim());
+      body.append("sizes", sizeList.join(", "));
+      body.append("researchOnline", String(researchOnline));
+      const { data, error } = await supabase.functions.invoke<ProductListingResult>(
+        "draft-product-listing",
+        { body },
+      );
+      if (error || !data?.draft) {
+        say(data?.error ?? error?.message ?? "Could not draft this listing.");
+        return;
+      }
+
+      const draft = data.draft;
+      const detectedColors = Array.isArray(draft.colors)
+        ? [...new Set(
+            draft.colors
+              .filter((color): color is string => typeof color === "string")
+              .map((color) => color.trim())
+              .filter(Boolean),
+          )]
+        : [];
+      setProductName(draft.name);
+      setProductDescription(draft.description);
+      setColors(detectedColors.join(", "));
+      setColorImageMap(detectedColors);
+      setOrderedSizeOptions(sizeList);
+      setGlobalStock("");
+      setDrafts(
+        detectedColors.flatMap((color) =>
+          sizeList.map((size) => ({
+            size,
+            color,
+            stock: "",
+            selling_price: globalSellingPrice,
+            cost_price: globalCostPrice,
+          })),
+        ),
+      );
+      setAiResult({
+        ...data,
+        draft: { ...draft, colors: detectedColors },
+        sources: Array.isArray(data.sources) ? data.sources : [],
+      });
+      if (!detectedColors.length) {
+        say("Draft created, but AI could not confidently identify a color. Add one before saving.");
+      } else {
+        say("AI draft ready. Review the details and enter stock for every variant.");
+      }
+    } catch (error) {
+      say(
+        error instanceof Error
+          ? `AI draft failed: ${error.message}`
+          : "AI draft failed. Please try again.",
+      );
+    } finally {
+      setAiBusy(false);
+    }
+  }
   async function toggleDesign(design: GalleryDesign) {
     const { error } = await supabase
       .from("designs")
@@ -2109,12 +2237,59 @@ function ProductsPage({
     e.preventDefault();
     setBusy(true);
     const f = new FormData(e.currentTarget);
+    const submitter = (e.nativeEvent as SubmitEvent).submitter;
+    const publishApproved =
+      submitter instanceof HTMLButtonElement && submitter.value === "publish";
     const id = editing && typeof editing === "object" ? editing.id : null;
     const name = String(f.get("name") ?? "").trim(),
       category = String(f.get("category") ?? "").trim();
     const validVariants = drafts.filter((v) => v.size.trim() && v.color.trim());
     const price = Number(validVariants[0]?.selling_price),
       stock = validVariants.reduce((sum, v) => sum + Number(v.stock || 0), 0);
+    const photoFiles = f
+      .getAll("photos")
+      .filter((value): value is File => value instanceof File && value.size > 0);
+    if (
+      !name ||
+      !category ||
+      !validVariants.length ||
+      !Number.isFinite(price) ||
+      price <= 0 ||
+      validVariants.some(
+        (v) =>
+          v.stock.trim() === "" ||
+          !Number.isInteger(Number(v.stock)) ||
+          Number(v.stock) < 0 ||
+          !Number.isFinite(Number(v.selling_price)) ||
+          Number(v.selling_price) <= 0 ||
+          v.cost_price.trim() === "" ||
+          !Number.isFinite(Number(v.cost_price)) ||
+          Number(v.cost_price) < 0,
+      ) ||
+      additionalCosts.some(
+        (option) =>
+          !option.name.trim() ||
+          !Number.isFinite(Number(option.price)) ||
+          Number(option.price) < 0,
+      )
+    ) {
+      say(
+        "Add valid variants with stock, selling price and cost price; additional costs need a name and valid price.",
+      );
+      setBusy(false);
+      return;
+    }
+    if (
+      photoFiles.some(
+        (file) =>
+          !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+          file.size > 5 * 1024 * 1024,
+      )
+    ) {
+      say("Photos must be JPEG, PNG, or WebP and under 5 MB.");
+      setBusy(false);
+      return;
+    }
     // Use the user-arranged order (orderedImagePaths) when editing, falling
     // back to the stored image_paths for brand-new items.
     const existingPaths =
@@ -2145,17 +2320,7 @@ function ProductsPage({
     // — colours added via the text input for which no image exists yet must
     // still appear on the client side (they fall back to the active image).
     while (finalColorMap.length < pathsToKeep.length) finalColorMap.push("");
-    for (const file of f
-      .getAll("photos")
-      .filter((v): v is File => v instanceof File && v.size > 0)) {
-      if (
-        !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-        file.size > 5 * 1024 * 1024
-      ) {
-        say("Photos must be JPEG, PNG, or WebP and under 5 MB.");
-        setBusy(false);
-        return;
-      }
+    for (const file of photoFiles) {
       const path = `products/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
       const { data: uploaded, error } = await supabase.storage
         .from("store-items")
@@ -2167,35 +2332,6 @@ function ProductsPage({
       }
       paths.push(uploaded.path);
       finalColorMap.push("");
-    }
-    if (
-      !name ||
-      !category ||
-      !validVariants.length ||
-      !Number.isFinite(price) ||
-      price <= 0 ||
-      validVariants.some(
-        (v) =>
-          !Number.isInteger(Number(v.stock)) ||
-          Number(v.stock) < 0 ||
-          !Number.isFinite(Number(v.selling_price)) ||
-          Number(v.selling_price) <= 0 ||
-          v.cost_price.trim() === "" ||
-          !Number.isFinite(Number(v.cost_price)) ||
-          Number(v.cost_price) < 0,
-      ) ||
-      additionalCosts.some(
-        (option) =>
-          !option.name.trim() ||
-          !Number.isFinite(Number(option.price)) ||
-          Number(option.price) < 0,
-      )
-    ) {
-      say(
-        "Add valid variants with stock, selling price and cost price; additional costs need a name and valid price.",
-      );
-      setBusy(false);
-      return;
     }
     const values = {
       name,
@@ -2222,7 +2358,9 @@ function ProductsPage({
         details_prompt: option.details_prompt.trim(),
       })),
       is_available: f.get("available") === "on",
-      is_published: f.get("published") === "on",
+      is_published: aiResult
+        ? publishApproved
+        : publishApproved || f.get("published") === "on",
       stock_quantity: stock,
       updated_at: new Date().toISOString(),
     };
@@ -2535,13 +2673,18 @@ function ProductsPage({
           title={editing ? "Edit shop item" : "Add shop item"}
           close={() => setEditing(null)}
         >
-          <form className="admin-form-grid" onSubmit={(e) => void save(e)}>
+          <form
+            ref={formRef}
+            className="admin-form-grid"
+            onSubmit={(e) => void save(e)}
+          >
             <label>
               Product name
               <input
                 name="name"
                 required
-                defaultValue={current ? current.name : ""}
+                value={productName}
+                onChange={(event) => setProductName(event.target.value)}
               />
             </label>
             <label>
@@ -2550,11 +2693,8 @@ function ProductsPage({
                 <select
                   name="category"
                   required
-                  defaultValue={
-                    current
-                      ? current.category
-                      : categories.find((c) => c.status === "active")?.name
-                  }
+                  value={selectedCategory}
+                  onChange={(event) => setSelectedCategory(event.target.value)}
                 >
                   {categories
                     .filter((c) => c.status === "active")
@@ -2566,7 +2706,8 @@ function ProductsPage({
                 <input
                   name="category"
                   required
-                  defaultValue={current ? current.category : ""}
+                  value={selectedCategory}
+                  onChange={(event) => setSelectedCategory(event.target.value)}
                   placeholder="Add a category below first"
                 />
               )}
@@ -2745,7 +2886,24 @@ function ProductsPage({
                         <tr key={index}>
                           <td>{v.size}</td>
                           <td>{v.color}</td>
-                          <td>{v.stock}</td>
+                          <td>
+                            <input
+                              aria-label={`Stock for ${v.size} ${v.color}`}
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={v.stock}
+                              onChange={(event) =>
+                                setDrafts((currentDrafts) =>
+                                  currentDrafts.map((draft, draftIndex) =>
+                                    draftIndex === index
+                                      ? { ...draft, stock: event.target.value }
+                                      : draft,
+                                  ),
+                                )
+                              }
+                            />
+                          </td>
                           <td>{v.selling_price}</td>
                           <td>
                             <input
@@ -2888,7 +3046,10 @@ function ProductsPage({
               <textarea
                 name="description"
                 rows={3}
-                defaultValue={current?.description ?? ""}
+                value={productDescription}
+                onChange={(event) =>
+                  setProductDescription(event.target.value)
+                }
               />
             </label>
             <label className="admin-form-wide">
@@ -3033,6 +3194,63 @@ function ProductsPage({
                 multiple
               />
             </label>
+            {!current && (
+              <div className="admin-form-wide">
+                <p className="photo-hint">
+                  AI analyzes the first photo. It sends the photo to OpenAI;
+                  product research searches using text, not reverse-image
+                  search. Your prices and cost are not sent to the AI.
+                </p>
+                <label className="admin-check">
+                  <input
+                    type="checkbox"
+                    checked={researchOnline}
+                    onChange={(event) =>
+                      setResearchOnline(event.target.checked)
+                    }
+                  />{" "}
+                  Research this product online and show sources
+                </label>
+                <button
+                  type="button"
+                  className="a-button dark"
+                  disabled={aiBusy || busy}
+                  onClick={() => void draftWithAi()}
+                >
+                  {aiBusy ? "Researching and drafting…" : "Draft with AI"}
+                </button>
+                {aiResult && (
+                  <div className="admin-data-notice">
+                    <strong>AI draft — review before saving</strong>
+                    <p>
+                      Detected color confidence:{" "}
+                      {aiResult.draft.colorConfidence}.{" "}
+                      {aiResult.draft.productMatch
+                        ? `Possible product match: ${aiResult.draft.productMatch} (${aiResult.draft.matchConfidence} confidence).`
+                        : "No exact product match was verified."}
+                    </p>
+                    {aiResult.draft.researchSummary && (
+                      <p>{aiResult.draft.researchSummary}</p>
+                    )}
+                    {aiResult.sources.length > 0 && (
+                      <ul>
+                        {aiResult.sources.map((source) => (
+                          <li key={source.url}>
+                            <a
+                              href={source.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {source.title || source.url}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <label className="admin-check">
               <input
                 name="available"
@@ -3041,14 +3259,16 @@ function ProductsPage({
               />{" "}
               Available
             </label>
-            <label className="admin-check">
-              <input
-                name="published"
-                type="checkbox"
-                defaultChecked={current ? current.is_published : false}
-              />{" "}
-              Published in shop
-            </label>
+            {!aiResult && (
+              <label className="admin-check">
+                <input
+                  name="published"
+                  type="checkbox"
+                  defaultChecked={current ? current.is_published : false}
+                />{" "}
+                Published in shop
+              </label>
+            )}
             <div className="admin-form-actions admin-form-wide">
               <button
                 type="button"
@@ -3058,8 +3278,22 @@ function ProductsPage({
                 Cancel
               </button>
               <button className="a-button dark" disabled={busy}>
-                {busy ? "Saving…" : "Save item"}
+                {busy
+                  ? "Saving…"
+                  : aiResult
+                    ? "Save as draft"
+                    : "Save item"}
               </button>
+              {aiResult && (
+                <button
+                  className="a-button dark"
+                  name="listing-action"
+                  value="publish"
+                  disabled={busy || aiBusy}
+                >
+                  {busy ? "Publishing…" : "Approve & publish"}
+                </button>
+              )}
             </div>
           </form>
         </Modal>
