@@ -2026,10 +2026,6 @@ function Checkout({
 }) {
   const { deliveryWindow } = useCatalog();
   const [step, setStep] = useState(1);
-  const [settings, setSettings] = useState<{
-    campus_handoff_fee: number | string | null;
-    free_delivery_areas: string[];
-  } | null>(null);
   const [areas, setAreas] = useState<
     {
       id: string;
@@ -2044,7 +2040,6 @@ function Checkout({
     [email, setEmail] = useState("");
   const [region, setRegion] = useState(""),
     [areaId, setAreaId] = useState(""),
-    [areaText, setAreaText] = useState(""),
     [address, setAddress] = useState(""),
     [instructions, setInstructions] = useState("");
   const [working, setWorking] = useState(false),
@@ -2063,53 +2058,35 @@ function Checkout({
   );
   useEffect(() => {
     let alive = true;
-    void Promise.all([
-      supabase
-        .from("store_delivery_settings")
-        .select("campus_handoff_fee,free_delivery_areas")
-        .eq("singleton", true)
-        .maybeSingle(),
-      supabase
-        .from("delivery_areas")
-        .select("id,region,area,fee,free_delivery")
-        .eq("status", "active")
-        .order("region")
-        .order("area"),
-    ]).then(([s, a]) => {
-      if (!alive) return;
-      if (s.error)
-        setError(`Could not load delivery prices: ${s.error.message}`);
-      else setSettings(s.data);
-      if (a.error)
-        setError(`Could not load delivery areas: ${a.error.message}`);
-      else {
-        const rows = a.data ?? [];
-        setAreas(rows);
-        setRegion(rows[0]?.region ?? "");
-      }
-    });
+    void supabase
+      .from("delivery_areas")
+      .select("id,region,area,fee,free_delivery")
+      .eq("status", "active")
+      .order("region")
+      .order("area")
+      .then((a) => {
+        if (!alive) return;
+        if (a.error)
+          setError(`Could not load delivery areas: ${a.error.message}`);
+        else {
+          const rows = a.data ?? [];
+          setAreas(rows);
+          setRegion(rows[0]?.region ?? "");
+        }
+      });
     return () => {
       alive = false;
     };
   }, []);
   const regions = Array.from(new Set(areas.map((a) => a.region)));
   const area = areas.find((a) => a.id === areaId) ?? null;
-  const legacyFree = Boolean(
-    areaText.trim() &&
-    settings?.free_delivery_areas?.some(
-      (a) => a.trim().toLowerCase() === areaText.trim().toLowerCase(),
-    ),
-  );
   const deliveryFee = useMemo(() => {
-    if (area?.free_delivery || legacyFree) return 0;
-    if (!settings) return null;
-    if (area) return Number(area.fee);
-    const raw = settings.campus_handoff_fee;
-    return raw == null ? null : Number(raw);
-  }, [area, legacyFree, settings]);
+    if (!area) return null;
+    return area.free_delivery ? 0 : Number(area.fee);
+  }, [area]);
   const discountAmount = Number(discount?.amount ?? 0);
   const total = Math.max(0, subtotal + (deliveryFee ?? 0) - discountAmount);
-  const chosenArea = area?.area ?? areaText.trim();
+  const chosenArea = area?.area ?? "";
   async function pay() {
     setError("");
     if (!items.length || items.some((item) => item.quantity < 1)) {
@@ -2131,7 +2108,7 @@ function Checkout({
       setError("Choose a delivery area and enter your delivery address.");
       return;
     }
-    if (areas.length > 0 && !area) {
+    if (!area) {
       setStep(2);
       setError("Choose one of the active delivery areas.");
       return;
@@ -2168,7 +2145,6 @@ function Checkout({
               discountCode: discount?.code ?? "",
               customer: { name, phone, email },
               delivery: {
-                method: "campus_handoff",
                 region,
                 area: chosenArea,
                 address,
@@ -2319,12 +2295,10 @@ function Checkout({
                 </label>
               </>
             ) : (
-              <Field
-                label="Delivery area"
-                placeholder="Area or campus"
-                value={areaText}
-                onChange={setAreaText}
-              />
+              <p className="form-notice">
+                Delivery areas are being updated. Please try again shortly or
+                contact WearWise for help.
+              </p>
             )}
             <Field
               label="Delivery address / landmark"
@@ -2349,7 +2323,7 @@ function Checkout({
             <Button
               className="wide"
               onClick={() => {
-                if (areas.length && !area) {
+                if (!area) {
                   setError("Choose an area first.");
                   return;
                 }
@@ -2859,7 +2833,7 @@ function RequestForm({
         rushDaysEarly: 0,
         customization: { printPlacement: "front", customText: "" },
         customer: { name, phone, email },
-        delivery: { method: "campus_handoff", area, address, instructions: "" },
+        delivery: { area, address, instructions: "" },
       }),
     );
     form.append("website", "");

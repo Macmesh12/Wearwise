@@ -108,15 +108,14 @@ Deno.serve(async (request) => {
   const customerRequest = cleanText(payload.customerRequest, 2000);
   const quantity = Number(payload.quantity);
   const rushDaysEarly = Number(payload.rushDaysEarly ?? 0);
-  const method = cleanText(delivery?.method, 40);
   const requestedSize = cleanText(payload.size, 30);
   const requestedColor = cleanText(payload.color, 60);
 
   if (orderType !== "existing_design" && orderType !== "custom_design") {
     return jsonResponse(400, { error: "Choose an existing design or request a custom design." });
   }
-  if (!productId || !customerName || !customerPhone || !method || !requestedSize || !requestedColor) {
-    return jsonResponse(400, { error: "Fill in your shirt type, requested size and color, name, phone number, and delivery option." });
+  if (!productId || !customerName || !customerPhone || !requestedSize || !requestedColor) {
+    return jsonResponse(400, { error: "Fill in your shirt type, requested size and color, name, and phone number." });
   }
   if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
     return jsonResponse(400, { error: "Enter a valid email address, or leave it blank." });
@@ -126,12 +125,6 @@ Deno.serve(async (request) => {
   }
   if (!Number.isInteger(rushDaysEarly) || rushDaysEarly < 0 || rushDaysEarly > 6) {
     return jsonResponse(400, { error: "Urgent delivery can be requested up to six days earlier." });
-  }
-  if (!["campus_handoff", "sister_office_handoff", "courier", "other"].includes(method)) {
-    return jsonResponse(400, { error: "Choose one of the listed delivery options." });
-  }
-  if (method === "courier" && !cleanText(delivery?.address, 500)) {
-    return jsonResponse(400, { error: "Add the delivery address for your courier request." });
   }
   if (orderType === "existing_design" && !designId) return jsonResponse(400, { error: "Select a design from the gallery first." });
 
@@ -209,7 +202,6 @@ Deno.serve(async (request) => {
       customer_name: customerName,
       customer_phone: customerPhone,
       customer_email: customerEmail || null,
-      delivery_method: method,
       delivery_area: cleanText(delivery?.area, 120) || null,
       delivery_address: cleanText(delivery?.address, 500) || null,
       delivery_instructions: cleanText(delivery?.instructions, 500) || null,

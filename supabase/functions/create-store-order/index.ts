@@ -168,7 +168,6 @@ Deno.serve(async (request) => {
     p_customer_name: customerName,
     p_customer_phone: customerPhone,
     p_customer_email: customerEmail,
-    p_delivery_method: "campus_handoff",
     p_delivery_region: deliveryRegion,
     p_delivery_area: cleanText(delivery.area, 120),
     p_delivery_address: cleanText(delivery.address, 500),
