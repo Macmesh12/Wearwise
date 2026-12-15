@@ -98,7 +98,11 @@
 .wwai-message.user { justify-content: flex-end; }
 .wwai-message-content { max-width: min(88%, 350px); min-width: 0; }
 .wwai-message.user .wwai-message-content { padding: 10px 13px; border-radius: 15px 15px 4px 15px; background: #f0f2eb; }
-.wwai-message.assistant .wwai-message-content > p { margin: 4px 0 0; color: #272a24; }
+.wwai-formatted-text { color: #272a24; }
+.wwai-formatted-text > p { margin: 4px 0 0; }
+.wwai-formatted-text > p:first-child { margin-top: 0; }
+.wwai-formatted-text ul { margin: 6px 0; padding-left: 1.25rem; }
+.wwai-formatted-text li { margin: 2px 0; }
 .wwai-message.user .wwai-message-content p { margin: 0; white-space: pre-wrap; }
 .wwai-avatar { width: 28px; height: 28px; border-radius: 9px; }
 .wwai-avatar svg { width: 16px; height: 16px; }

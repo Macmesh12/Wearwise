@@ -57,7 +57,7 @@ export default function WearWiseAI() {
       },
     });
     if (invokeError || !data) {
-      setError(invokeError?.message ?? "WearWise AI could not reply. Try again.");
+      setError(invokeError ? await readFunctionError(invokeError, "WearWise AI could not reply. Try again.") : "WearWise AI could not reply. Try again.");
       setBusy(false);
       return;
     }
@@ -78,7 +78,7 @@ export default function WearWiseAI() {
     const { data, error: invokeError } = await supabase.functions.invoke("wearwise-ai", { body: { mode, action_id: action.id } });
     if (invokeError || !data) {
       updateAction(action.id, "failed");
-      setError(invokeError?.message ?? "The action could not be completed.");
+      setError(invokeError ? await readFunctionError(invokeError, "The action could not be completed.") : "The action could not be completed.");
     } else {
       const status = data.status === "completed" ? "completed" : data.status === "cancelled" ? "cancelled" : data.status === "expired" ? "expired" : "failed";
       updateAction(action.id, status);
@@ -130,7 +130,7 @@ export default function WearWiseAI() {
         <div className="wwai-messages" ref={scrollRef}>
           {messages.map((message) => <article className={`wwai-message ${message.role}`} key={message.id}>
             {message.role === "assistant" && <div className="wwai-avatar"><SparkleIcon /></div>}
-            <div className="wwai-message-content"><p>{message.content}</p>{message.actions?.map((action) => <ActionCard key={action.id} action={action} busy={busy} onConfirm={() => void handleAction(action, "confirm")} onCancel={() => void handleAction(action, "cancel")} />)}</div>
+            <div className="wwai-message-content"><FormattedAssistantText text={message.content} />{message.actions?.map((action) => <ActionCard key={action.id} action={action} busy={busy} onConfirm={() => void handleAction(action, "confirm")} onCancel={() => void handleAction(action, "cancel")} />)}</div>
           </article>)}
           {busy && <div className="wwai-typing"><div className="wwai-avatar"><SparkleIcon /></div><span>Working on that</span><i/><i/><i/></div>}
           {error && <div className="wwai-error" role="alert">{error}</div>}
@@ -144,6 +144,63 @@ export default function WearWiseAI() {
       </>}
     </section>}
   </>;
+}
+
+function FormattedAssistantText({ text }: { text: string }) {
+  const normalized = text
+    .replace(/\\([*_])/g, "$1")
+    .replace(/\s+\*\s+(?=(?:\*\*|__))/g, "\n* ");
+  const blocks: Array<{ type: "paragraph"; text: string } | { type: "list"; items: string[] }> = [];
+  let paragraph: string[] = [];
+  let items: string[] = [];
+
+  const flushParagraph = () => {
+    if (paragraph.length) blocks.push({ type: "paragraph", text: paragraph.join(" ") });
+    paragraph = [];
+  };
+  const flushList = () => {
+    if (items.length) blocks.push({ type: "list", items });
+    items = [];
+  };
+
+  for (const line of normalized.split(/\r?\n/)) {
+    const bullet = line.match(/^\s*[*+-]\s+(.+)$/);
+    if (bullet) {
+      flushParagraph();
+      items.push(bullet[1]);
+    } else if (!line.trim()) {
+      flushParagraph();
+      flushList();
+    } else {
+      flushList();
+      paragraph.push(line.trim());
+    }
+  }
+  flushParagraph();
+  flushList();
+
+  return <div className="wwai-formatted-text">{blocks.map((block, blockIndex) => block.type === "list"
+    ? <ul key={blockIndex}>{block.items.map((item, itemIndex) => <li key={itemIndex}>{formatInline(item)}</li>)}</ul>
+    : <p key={blockIndex}>{formatInline(block.text)}</p>)}</div>;
+}
+
+function formatInline(text: string) {
+  return text.split(/(\*\*.+?\*\*|__.+?__)/g).map((part, index) => {
+    if ((part.startsWith("**") && part.endsWith("**")) || (part.startsWith("__") && part.endsWith("__"))) {
+      return <strong key={index}>{part.slice(2, -2)}</strong>;
+    }
+    return part;
+  });
+}
+
+async function readFunctionError(error: unknown, fallback: string) {
+  const issue = error as { context?: unknown; message?: unknown } | null;
+  if (issue?.context instanceof Response) {
+    const body = await issue.context.clone().json().catch(() => null);
+    if (typeof body?.error === "string") return body.error;
+    if (typeof body?.message === "string") return body.message;
+  }
+  return typeof issue?.message === "string" ? issue.message : fallback;
 }
 
 function ActionCard({ action, busy, onConfirm, onCancel }: { action: PendingAction; busy: boolean; onConfirm: () => void; onCancel: () => void }) {
