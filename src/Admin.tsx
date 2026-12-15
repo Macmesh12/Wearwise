@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Analytics } from "@vercel/analytics/react";
 import AdminSections from "./AdminSections";
+import WearWiseAI from "./WearWiseAI";
 import "./admin.css";
 import { enablePushNotifications } from "./lib/push";
 import { supabase } from "./lib/supabase";
@@ -817,6 +818,7 @@ function Admin({
           )}
         </div>
       </main>
+      <WearWiseAI />
       <Analytics />
     </div>
   );
