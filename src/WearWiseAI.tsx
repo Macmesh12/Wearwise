@@ -15,15 +15,15 @@ type Message = { id: string; role: "user" | "assistant"; content: string; images
 const MAX_IMAGES_PER_CONVERSATION = 4;
 
 const suggestions = [
-  "Show me today's sales and orders",
+  "Show me my delivery areas and fees",
+  "Summarize affiliate clicks and commissions",
   "Which products are low in stock?",
-  "List my active discounts",
-  "How many design requests are waiting?",
+  "Show my pending orders and design requests",
 ];
 const welcome: Message = {
   id: "wearwise-ai-welcome",
   role: "assistant",
-  content: "Hi, I'm WearWise AI. I can look up your shop, orders, design requests, discounts, sales and stock. I’ll show you a review card before making any change.",
+  content: "Hi, I'm WearWise AI. I can manage your products, orders, delivery settings, discounts, and affiliate marketing, and report on your sales and stock. I’ll show you a review card before applying changes.",
 };
 
 export default function WearWiseAI({ onActionCompleted }: { onActionCompleted: () => void }) {
@@ -91,7 +91,10 @@ export default function WearWiseAI({ onActionCompleted }: { onActionCompleted: (
       updateAction(action.id, status);
       const text = data.message ?? data.error ?? (mode === "cancel" ? "Cancelled. Nothing was changed." : "The action could not be completed.");
       setMessages((current) => [...current, { id: crypto.randomUUID(), role: "assistant" as const, content: String(text) }].slice(-80));
-      if (status === "completed") onActionCompleted();
+      if (status === "completed") {
+        onActionCompleted();
+        window.dispatchEvent(new CustomEvent("wearwise-ai-action-completed", { detail: { type: action.type } }));
+      }
     }
     setBusy(false);
   }
@@ -269,7 +272,7 @@ async function readFunctionError(error: unknown, fallback: string) {
 }
 
 function ActionCard({ action, busy, onConfirm, onCancel }: { action: PendingAction; busy: boolean; onConfirm: () => void; onCancel: () => void }) {
-  const destructive = action.type.startsWith("delete_");
+  const destructive = action.type.startsWith("delete_") || action.title.toLowerCase().startsWith("delete");
   const pending = action.status === "pending";
   return <section className={`wwai-action-card${destructive ? " is-danger" : ""}`} aria-label={`Proposed action: ${action.title}`}>
     <div className="wwai-action-eyebrow"><span>{destructive ? "DELETE ACTION" : "REVIEW REQUIRED"}</span><span>{pending ? `Expires ${new Date(action.expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : action.status}</span></div>

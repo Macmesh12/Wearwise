@@ -76,6 +76,11 @@ export default function AffiliateMarketing() {
   }, [selectedProgram]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
+    const refreshAfterAiAction = () => { void load(); };
+    window.addEventListener("wearwise-ai-action-completed", refreshAfterAiAction);
+    return () => window.removeEventListener("wearwise-ai-action-completed", refreshAfterAiAction);
+  }, [load]);
+  useEffect(() => {
     if (!selectedProgram) { setFeedMeta(null); setFeedConfigured(false); return; }
     let alive = true;
     void callImport({ action: "get_feed_status", programmeId: selectedProgram }).then((result) => { if (alive) { setFeedMeta(result.feed); setFeedConfigured(Boolean(result.configured)); } }).catch((cause) => { if (alive) fail(cause instanceof Error ? cause.message : "Could not load feed details."); });
