@@ -126,9 +126,16 @@ Deno.serve(async (request) => {
       let result: any = null;
       try { result = providerBody ? JSON.parse(providerBody) : null; } catch { /* keep provider response unreadable */ }
       if (!completion.ok) {
-        const providerMessage = isRecord(result?.error) ? clean(result.error.message, 500) : "";
-        const providerCode = isRecord(result?.error) ? clean(result.error.code, 100) : "";
-        console.error("WearWise AI provider request failed", completion.status, providerCode, providerMessage);
+        const providerError = isRecord(result?.error)
+          ? JSON.stringify(result.error)
+          : typeof result?.error === "string"
+            ? result.error
+            : typeof result?.message === "string"
+              ? result.message
+              : result === null
+                ? providerBody
+                : JSON.stringify(result);
+        console.error("WearWise AI provider request failed", completion.status, clean(providerError, 700));
         return json(502, { error: "The AI service could not complete that request. Please try again." });
       }
       const choice = result?.choices?.[0];
