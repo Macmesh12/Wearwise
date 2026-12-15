@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /cart
+Disallow: /checkout
+Disallow: /request
+Disallow: /gh/request/
+Disallow: /uk/request/
+Disallow: /us/request/
+Disallow: /ca/request/
+Disallow: /track
+Disallow: /payment-return
+Disallow: /go/
+
+Sitemap: https://wearwise-gold.vercel.app/sitemap.xml

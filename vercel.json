@@ -4,6 +4,18 @@
   "framework": "vite",
   "rewrites": [
     {
+      "source": "/go/:id",
+      "destination": "/api/affiliate-redirect?id=:id"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap.xml"
+    },
+    {
+      "source": "/:market/affiliate/:slug",
+      "destination": "/api/affiliate-share?market=:market&slug=:slug"
+    },
+    {
       "source": "/share/product/:id/:image",
       "destination": "/api/product-share?id=:id&image=:image"
     },

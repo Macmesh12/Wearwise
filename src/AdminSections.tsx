@@ -1,10 +1,12 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
+import AffiliateAdmin from "./AffiliateAdmin";
 
 type AdminPage =
   | "orders"
   | "requests"
   | "products"
+  | "affiliates"
   | "shirt-types"
   | "categories"
   | "discounts"
@@ -225,6 +227,7 @@ const heads: Record<AdminPage, [string, string]> = {
   orders: ["OPERATIONS / SHOP", "Shop Orders"],
   requests: ["OPERATIONS / CUSTOM", "Design Requests"],
   products: ["CATALOGUE", "Products"],
+  affiliates: ["PARTNERSHIPS", "Affiliate Picks"],
   "shirt-types": ["CATALOGUE", "Shirt Types"],
   categories: ["CATALOGUE", "Categories"],
   discounts: ["MARKETING", "Discounts"],
@@ -332,6 +335,7 @@ export default function AdminSections({
           say={say}
         />
       )}
+      {page === "affiliates" && <AffiliateAdmin />}
       {page === "shirt-types" && (
         <ShirtTypesPage
           rows={data.shirtTypes}

@@ -112,6 +112,8 @@ img {
   display: flex;
   align-items: center;
 }
+.market-picker { display: flex; align-items: center; gap: 7px; margin-right: 14px; color: var(--gray-3); font-size: 10px; font-weight: 700; }
+.market-picker select { max-width: 130px; padding: 8px 10px; border: 1px solid var(--gray-2); border-radius: 999px; background: transparent; color: var(--ink); font-size: 11px; font-weight: 700; }
 .icon-btn,
 .cart-btn {
   border: 0;
@@ -376,6 +378,45 @@ em {
 }
 .product-card {
   min-width: 0;
+}
+.affiliate-card { align-content: start; display: grid; gap: 11px; }
+.affiliate-card .product-image { position: relative; display: grid; place-items: center; overflow: hidden; }
+.affiliate-card .affiliate-label { position: absolute; left: 10px; top: 10px; padding: 6px 9px; border-radius: 999px; background: rgba(255,255,255,.92); color: var(--ink); font-size: 9px; font-weight: 800; }
+.affiliate-no-image { display: grid; width: 100%; height: 100%; place-items: center; background: var(--gray-1); font-size: 18px; font-weight: 800; }
+.affiliate-card .product-info { text-decoration: none; color: inherit; }
+.affiliate-card .product-info small { display: block; color: var(--gray-3); margin-top: 5px; }
+.affiliate-card > .btn { justify-content: center; text-decoration: none; }
+.affiliate-detail { max-width: 1240px; margin: 0 auto; padding: 32px 5vw 70px; }
+.affiliate-detail-layout { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(300px,.9fr); gap: clamp(28px,6vw,84px); align-items: center; margin-top: 22px; }
+.affiliate-detail-image { min-height: 420px; overflow: hidden; border-radius: var(--radius); background: var(--gray-1); }
+.affiliate-detail-image img { width: 100%; height: 100%; min-height: 420px; object-fit: cover; }
+.affiliate-detail-image > span { display: grid; min-height: 420px; place-items: center; color: var(--gray-3); font-size: 22px; }
+.affiliate-detail-copy h1 { margin: 12px 0; font-size: clamp(36px,5vw,64px); line-height: 1; letter-spacing: -.06em; }
+.affiliate-detail-copy > p { color: var(--gray-3); line-height: 1.7; }
+.affiliate-brand,.affiliate-seller strong { color: var(--ink) !important; font-weight: 800; }
+.affiliate-price { display: block; margin: 20px 0; font-size: 25px; }
+.affiliate-outbound { text-decoration: none; }
+.affiliate-disclosure { margin-top: 18px; padding: 13px 15px; border-radius: 10px; background: var(--gray-1); font-size: 12px; }
+.affiliate-head-actions { display: flex; align-items: center; gap: 10px; }
+.affiliate-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin: 18px 0; }
+.affiliate-summary .a-panel { display: grid; gap: 8px; padding: 20px; }
+.affiliate-summary .a-panel > span { color: var(--gray-3); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.affiliate-summary .a-panel > strong { color: var(--ink); font-size: 25px; line-height: 1.2; }
+.affiliate-summary .a-panel > small,.affiliate-subline { display: block; margin-top: 5px; color: var(--gray-3); font-size: 11px; }
+.affiliate-performance-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-bottom: 16px; }
+.affiliate-performance-grid .a-panel { min-width: 0; }
+.product-market-unavailable { margin: 44px auto; max-width: 680px; text-align: center; }
+.product-market-unavailable h1 { margin: 12px 0; }
+@media (max-width: 850px) {
+  .affiliate-summary,.affiliate-performance-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .affiliate-head-actions { width: 100%; flex-wrap: wrap; }
+  .affiliate-summary,.affiliate-performance-grid { grid-template-columns: 1fr; }
+  .affiliate-detail-layout { grid-template-columns: 1fr; }
+  .affiliate-detail-image,.affiliate-detail-image img,.affiliate-detail-image > span { min-height: 280px; }
+  .market-picker { gap: 4px; margin-right: 6px; }
+  .market-picker select { max-width: 100px; padding: 7px 8px; }
 }
 .product-image {
   display: block;
@@ -644,6 +685,11 @@ em {
   grid-template-columns: repeat(3, 1fr);
   gap: 30px 16px;
 }
+.market-shop-heading { margin-bottom: 20px; }
+.market-shop-heading p { margin: 8px 0 0; color: var(--gray-3); font-size: 13px; }
+.market-empty { margin: 24px 0; padding: 24px; background: var(--white); border: 1px solid var(--gray-2); border-radius: var(--radius); }
+.market-empty h2 { margin: 0 0 7px; }
+.market-empty p { margin: 0; color: var(--gray-3); }
 .product-grid .product-image {
   height: 340px;
 }

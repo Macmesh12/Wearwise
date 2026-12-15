@@ -2,6 +2,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 type SharedProduct = {
   name: string;
+  seo_slug: string | null;
+  category: string;
   description: string | null;
   price: number | string;
   image_paths: string[] | null;
@@ -25,7 +27,7 @@ function respond(
   response.statusCode = status;
   response.setHeader("Content-Type", "text/html; charset=utf-8");
   response.end(`<!doctype html>
-<html lang="en">
+<html lang="en-GH">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -69,7 +71,7 @@ export default async function handler(
 
   const query = new URL("/rest/v1/store_items", supabaseUrl);
   query.search = new URLSearchParams({
-    select: "name,description,price,image_paths",
+    select: "name,seo_slug,category,description,price,image_paths",
     id: `eq.${productId}`,
     is_published: "eq.true",
     is_available: "eq.true",
@@ -136,8 +138,7 @@ export default async function handler(
   const protocol =
     request.headers["x-forwarded-proto"] === "http" ? "http" : "https";
   const origin = `${protocol}://${safeHost}`;
-  const destination = `${origin}/?product=${encodeURIComponent(productId)}`;
-  const shareUrl = `${origin}/share/product/${encodeURIComponent(productId)}/${chosenImageIndex}`;
+  const destination = `${origin}/gh/product/${encodeURIComponent(product.seo_slug || productId)}`;
   const imageMeta = imageUrl
     ? `<meta property="og:image" content="${escapeHtml(imageUrl)}">
     <meta name="twitter:image" content="${escapeHtml(imageUrl)}">`
@@ -154,15 +155,19 @@ export default async function handler(
     <meta name="theme-color" content="#141414">
     <title>${name} | WearWise</title>
     <meta name="description" content="${description}">
+    <link rel="canonical" href="${escapeHtml(destination)}">
+    <meta name="robots" content="index,follow">
     <meta property="og:type" content="product">
     <meta property="og:site_name" content="WearWise">
     <meta property="og:title" content="${name} | WearWise">
     <meta property="og:description" content="${escapeHtml(`${price} · ${product.description?.trim() || "Ghanaian streetwear from WearWise."}`)}">
-    <meta property="og:url" content="${escapeHtml(shareUrl)}">
+    <meta property="og:url" content="${escapeHtml(destination)}">
     ${imageMeta}
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="${name} | WearWise">
     <meta name="twitter:description" content="${description}">
+    <script type="application/ld+json">${JSON.stringify({"@context":"https://schema.org","@type":"Product",name:product.name,description:product.description?.trim()||"Ghanaian streetwear from WearWise.",category:product.category,image:imageUrl?[imageUrl]:[],brand:{"@type":"Brand",name:"WearWise"},sku:productId,offers:{"@type":"Offer",url:destination,price:Number(product.price).toFixed(2),priceCurrency:"GHS"}}).replaceAll("<","\\u003c")}</script>
+    <script type="application/ld+json">${JSON.stringify({"@context":"https://schema.org","@type":"BreadcrumbList",itemListElement:[{"@type":"ListItem",position:1,name:"Home",item:`${origin}/gh/`},{"@type":"ListItem",position:2,name:"Shop",item:`${origin}/gh/shop`},{"@type":"ListItem",position:3,name:product.name,item:destination}]}).replaceAll("<","\\u003c")}</script>
   </head>
   <body style="margin:0;background:#f4f3ef;color:#171815;font:16px/1.5 Georgia,serif">
     <main style="max-width:720px;margin:6vh auto;padding:24px">
