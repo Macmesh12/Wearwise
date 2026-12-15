@@ -2300,7 +2300,8 @@ function ProductsPage({
     const id = editing && typeof editing === "object" ? editing.id : null;
     const name = String(f.get("name") ?? "").trim(),
       category = String(f.get("category") ?? "").trim();
-    const validVariants = drafts.filter((v) => v.size.trim() && v.color.trim());
+    // Some products (for example watches) have colours but no size option.
+    const validVariants = drafts.filter((v) => v.color.trim());
     const price = Number(validVariants[0]?.selling_price),
       stock = validVariants.reduce((sum, v) => sum + Number(v.stock || 0), 0);
     const photoFiles = f
@@ -2331,7 +2332,7 @@ function ProductsPage({
       )
     ) {
       say(
-        "Add valid variants with stock, selling price and cost price; additional costs need a name and valid price.",
+        "Add variants with a colour, stock, selling price and cost price; size is optional. Additional costs need a name and valid price.",
       );
       setBusy(false);
       return;
@@ -2404,10 +2405,10 @@ function ProductsPage({
       size_options:
         orderedSizeOptions.length > 0
           ? [...orderedSizeOptions.filter((s) => s.trim())]
-          : [...new Set(validVariants.map((v) => v.size.trim()))],
-      // colour_options aligned with image_paths (magnet pairing): unique colours
-      // from the per-image colour map, in image order.
-      color_options: [...new Set(finalColorMap.filter((c) => c.trim()))],
+          : [...new Set(validVariants.map((v) => v.size.trim()).filter(Boolean))],
+      // Keep image colours aligned with image_paths. The storefront deduplicates
+      // these when it displays colour choices.
+      color_options: finalColorMap.map((color) => color.trim()),
       additional_cost_options: additionalCosts.map((option) => ({
         ...option,
         name: option.name.trim(),

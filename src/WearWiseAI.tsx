@@ -1,4 +1,4 @@
-import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 
 type PendingAction = {
@@ -10,7 +10,9 @@ type PendingAction = {
   expires_at: string;
   status: "pending" | "working" | "completed" | "cancelled" | "expired" | "failed";
 };
-type Message = { id: string; role: "user" | "assistant"; content: string; actions?: PendingAction[] };
+type ChatImage = { name: string; data_url: string };
+type Message = { id: string; role: "user" | "assistant"; content: string; images?: ChatImage[]; actions?: PendingAction[] };
+const MAX_IMAGES_PER_CONVERSATION = 4;
 
 const suggestions = [
   "Show me today's sales and orders",
@@ -24,7 +26,7 @@ const welcome: Message = {
   content: "Hi, I'm WearWise AI. I can look up your shop, orders, design requests, discounts, sales and stock. I’ll show you a review card before making any change.",
 };
 
-export default function WearWiseAI() {
+export default function WearWiseAI({ onActionCompleted }: { onActionCompleted: () => void }) {
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -32,8 +34,11 @@ export default function WearWiseAI() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [selectedImages, setSelectedImages] = useState<ChatImage[]>([]);
+  const [imageBusy, setImageBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open || minimized) return;
@@ -44,16 +49,18 @@ export default function WearWiseAI() {
   async function sendMessage(event?: FormEvent<HTMLFormElement>, override?: string) {
     event?.preventDefault();
     const content = (override ?? input).trim();
-    if (!content || busy) return;
-    const next: Message[] = [...messages, { id: crypto.randomUUID(), role: "user" as const, content }].slice(-80);
+    if ((!content && !selectedImages.length) || busy || imageBusy) return;
+    const userMessage: Message = { id: crypto.randomUUID(), role: "user", content: content || "Please inspect these product photos and ask me for any missing listing details.", images: selectedImages };
+    const next: Message[] = [...messages, userMessage].slice(-80);
     setMessages(next);
     setInput("");
+    setSelectedImages([]);
     setError("");
     setBusy(true);
     const { data, error: invokeError } = await supabase.functions.invoke("wearwise-ai", {
       body: {
         mode: "chat",
-        messages: next.filter((message) => message.id !== welcome.id).slice(-16).map(({ role, content: text }) => ({ role, content: text })),
+        messages: next.filter((message) => message.id !== welcome.id).slice(-16).map(({ role, content: text, images }) => ({ role, content: text, images: images ?? [] })),
       },
     });
     if (invokeError || !data) {
@@ -84,6 +91,7 @@ export default function WearWiseAI() {
       updateAction(action.id, status);
       const text = data.message ?? data.error ?? (mode === "cancel" ? "Cancelled. Nothing was changed." : "The action could not be completed.");
       setMessages((current) => [...current, { id: crypto.randomUUID(), role: "assistant" as const, content: String(text) }].slice(-80));
+      if (status === "completed") onActionCompleted();
     }
     setBusy(false);
   }
@@ -102,7 +110,36 @@ export default function WearWiseAI() {
     }
     setMessages([welcome]);
     setInput("");
+    setSelectedImages([]);
     setError("");
+  }
+
+  async function addImages(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!files.length) return;
+    const alreadySent = messages.reduce((total, message) => total + (message.images?.length ?? 0), 0);
+    const remaining = MAX_IMAGES_PER_CONVERSATION - alreadySent - selectedImages.length;
+    if (files.length > remaining) {
+      setError(`Attach up to ${MAX_IMAGES_PER_CONVERSATION} photos per conversation.`);
+      return;
+    }
+    setImageBusy(true);
+    setError("");
+    try {
+      const prepared: ChatImage[] = [];
+      for (const file of files) {
+        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 15 * 1024 * 1024) {
+          throw new Error("Choose JPEG, PNG, or WebP photos under 15 MB each.");
+        }
+        prepared.push(await compressProductPhoto(file));
+      }
+      setSelectedImages((current) => [...current, ...prepared]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not prepare that photo.");
+    } finally {
+      setImageBusy(false);
+    }
   }
 
   function onInputKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -130,20 +167,48 @@ export default function WearWiseAI() {
         <div className="wwai-messages" ref={scrollRef}>
           {messages.map((message) => <article className={`wwai-message ${message.role}`} key={message.id}>
             {message.role === "assistant" && <div className="wwai-avatar"><SparkleIcon /></div>}
-            <div className="wwai-message-content"><FormattedAssistantText text={message.content} />{message.actions?.map((action) => <ActionCard key={action.id} action={action} busy={busy} onConfirm={() => void handleAction(action, "confirm")} onCancel={() => void handleAction(action, "cancel")} />)}</div>
+            <div className="wwai-message-content">{message.images?.length ? <div className="wwai-message-images">{message.images.map((image, index) => <img key={`${image.name}-${index}`} src={image.data_url} alt={image.name} />)}</div> : null}<FormattedAssistantText text={message.content} />{message.actions?.map((action) => <ActionCard key={action.id} action={action} busy={busy} onConfirm={() => void handleAction(action, "confirm")} onCancel={() => void handleAction(action, "cancel")} />)}</div>
           </article>)}
           {busy && <div className="wwai-typing"><div className="wwai-avatar"><SparkleIcon /></div><span>Working on that</span><i/><i/><i/></div>}
           {error && <div className="wwai-error" role="alert">{error}</div>}
           {messages.length === 1 && <div className="wwai-suggestions"><span>Try asking</span>{suggestions.map((prompt) => <button type="button" key={prompt} disabled={busy} onClick={() => void sendMessage(undefined, prompt)}>{prompt}</button>)}</div>}
         </div>
         <form className="wwai-composer" onSubmit={(event) => void sendMessage(event)}>
-          <textarea ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={onInputKeyDown} placeholder="Ask about your store…" rows={1} maxLength={2500} aria-label="Message WearWise AI" disabled={busy}/>
-          <button type="submit" aria-label="Send message" disabled={busy || !input.trim()}><SendIcon /></button>
+          {selectedImages.length > 0 && <div className="wwai-image-attachments">{selectedImages.map((image, index) => <div className="wwai-image-attachment" key={`${image.name}-${index}`}><img src={image.data_url} alt={image.name} /><button type="button" aria-label={`Remove ${image.name}`} onClick={() => setSelectedImages((current) => current.filter((_, i) => i !== index))}>×</button></div>)}</div>}
+          <input ref={imageInputRef} className="wwai-hidden-file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => void addImages(event)} />
+          <button className="wwai-attach-button" type="button" title="Attach product photos" aria-label="Attach product photos" onClick={() => imageInputRef.current?.click()} disabled={busy || imageBusy || messages.reduce((total, message) => total + (message.images?.length ?? 0), 0) + selectedImages.length >= MAX_IMAGES_PER_CONVERSATION}>＋</button>
+          <textarea ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={onInputKeyDown} placeholder="Ask about your store or add product photos…" rows={1} maxLength={2500} aria-label="Message WearWise AI" disabled={busy || imageBusy}/>
+          <button type="submit" aria-label="Send message" disabled={busy || imageBusy || (!input.trim() && !selectedImages.length)}><SendIcon /></button>
           <small>WearWise AI can make changes after you confirm them.</small>
         </form>
       </>}
     </section>}
   </>;
+}
+
+async function compressProductPhoto(file: File): Promise<ChatImage> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1280 / bitmap.width, 1280 / bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("This browser couldn't prepare the photo.");
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  let blob: Blob | null = null;
+  for (const quality of [0.78, 0.66, 0.54]) {
+    blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    if (blob && blob.size <= 650 * 1024) break;
+  }
+  if (!blob || blob.size > 650 * 1024) throw new Error("That photo is still too large after compression. Try a smaller image.");
+  const data_url = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read that photo."));
+    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not prepare that photo."));
+    reader.readAsDataURL(blob!);
+  });
+  return { name: file.name.slice(0, 120), data_url };
 }
 
 function FormattedAssistantText({ text }: { text: string }) {

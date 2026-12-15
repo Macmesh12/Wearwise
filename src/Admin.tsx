@@ -818,7 +818,10 @@ function Admin({
           )}
         </div>
       </main>
-      <WearWiseAI />
+      <WearWiseAI onActionCompleted={() => {
+        setReloadKey((key) => key + 1);
+        onCatalogRefresh();
+      }} />
       <Analytics />
     </div>
   );

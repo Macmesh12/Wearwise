@@ -1625,15 +1625,18 @@ function ProductDetail({
           {product.colorOptions.length > 0 && (
             <Option title="Colour">
               <div className="pill-row">
-                {product.colorOptions.map((x, idx) => (
+                {[...new Set(product.colorOptions)].map((x) => {
+                  const idx = product.colorOptions.indexOf(x);
+                  return (
                   <button
                     className={color === x ? "selected" : ""}
-                    key={`${x}-${idx}`}
+                    key={x}
                     onClick={() => handleColorSelect(x, idx)}
                   >
                     {x}
                   </button>
-                ))}
+                  );
+                })}
               </div>
             </Option>
           )}
