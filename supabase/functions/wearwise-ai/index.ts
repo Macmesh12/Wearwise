@@ -122,9 +122,13 @@ Deno.serve(async (request) => {
         headers: { Authorization: `Bearer ${aiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({ model: aiModel, messages, tools: toolDefinitions, tool_choice: "auto", parallel_tool_calls: false }),
       });
-      const result = await completion.json().catch(() => null);
+      const providerBody = await completion.text().catch(() => "");
+      let result: any = null;
+      try { result = providerBody ? JSON.parse(providerBody) : null; } catch { /* keep provider response unreadable */ }
       if (!completion.ok) {
-        console.error("WearWise AI provider request failed", completion.status);
+        const providerMessage = isRecord(result?.error) ? clean(result.error.message, 500) : "";
+        const providerCode = isRecord(result?.error) ? clean(result.error.code, 100) : "";
+        console.error("WearWise AI provider request failed", completion.status, providerCode, providerMessage);
         return json(502, { error: "The AI service could not complete that request. Please try again." });
       }
       const choice = result?.choices?.[0];
