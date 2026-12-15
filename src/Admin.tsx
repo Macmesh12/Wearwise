@@ -221,7 +221,7 @@ const nav: { page: AdminPage; label: string; glyph: string }[] = [
   { page: "orders", label: "Shop Orders", glyph: "□" },
   { page: "requests", label: "Design Requests", glyph: "◇" },
   { page: "products", label: "Products", glyph: "▦" },
-  { page: "affiliates", label: "Affiliate picks", glyph: "↗" },
+  { page: "affiliates", label: "Affiliate Marketing", glyph: "↗" },
   { page: "shirt-types", label: "Shirt Types", glyph: "👕" },
   { page: "categories", label: "Categories", glyph: "⌗" },
   { page: "discounts", label: "Discounts", glyph: "%" },

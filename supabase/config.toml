@@ -19,5 +19,8 @@ verify_jwt = false
 [functions.affiliate-redirect]
 verify_jwt = false
 
+[functions.affiliate-import]
+verify_jwt = false
+
 [functions.wearwise-ai]
 verify_jwt = true
