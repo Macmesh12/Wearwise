@@ -88,7 +88,8 @@ export default async function handler(
       product.description ?? "A fashion pick curated by WearWise.",
     );
     const retailer = String(offer.retailer_name ?? "retailer");
-    const canonical = `https://wearwise-gold.vercel.app/affiliate/${encodeURIComponent(slug)}`;
+    const siteOrigin = "https://www.wearwisegh.app";
+    const canonical = `${siteOrigin}/affiliate/${encodeURIComponent(slug)}`;
     const image = Array.isArray(product.image_urls)
       ? product.image_urls.find(
           (candidate): candidate is string =>
@@ -126,13 +127,13 @@ export default async function handler(
           "@type": "ListItem",
           position: 1,
           name: "Home",
-          item: "https://wearwise-gold.vercel.app/",
+          item: `${siteOrigin}/`,
         },
         {
           "@type": "ListItem",
           position: 2,
           name: "Shop",
-          item: "https://wearwise-gold.vercel.app/shop",
+          item: `${siteOrigin}/shop`,
         },
         { "@type": "ListItem", position: 3, name, item: canonical },
       ],

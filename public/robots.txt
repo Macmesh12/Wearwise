@@ -12,4 +12,4 @@ Disallow: /track
 Disallow: /payment-return
 Disallow: /go/
 
-Sitemap: https://wearwise-gold.vercel.app/sitemap.xml
+Sitemap: https://www.wearwisegh.app/sitemap.xml
