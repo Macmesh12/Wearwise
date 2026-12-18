@@ -420,7 +420,7 @@ em {
 .affiliate-map-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:18px 0; }
 .affiliate-map-grid label b { color:#ab4d20; font-size:10px; text-transform:uppercase; }
 .affiliate-import-actions { display:flex; gap:8px; margin:12px 0 18px; }
-.affiliate-feed-form { display:grid; grid-template-columns:1fr 140px auto; gap:12px; align-items:end; }
+.affiliate-feed-form { display:grid; grid-template-columns:minmax(0,1fr) 140px 130px auto; gap:12px; align-items:end; }
 .affiliate-feed-status { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:16px; font-size:12px; color:var(--gray-3); }
 .affiliate-feed-status span:first-child { font-weight:750; color:var(--ink); }
 .affiliate-feed-preview pre { overflow:auto; max-height:280px; padding:12px; background:#f4f4f1; border-radius:8px; font-size:11px; }

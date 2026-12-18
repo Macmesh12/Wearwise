@@ -53,8 +53,8 @@ begin
       join public.affiliate_networks n on n.id=p.network_id
     ),'[]'::jsonb),
     'clicks_by_day', coalesce((
-      select jsonb_agg(jsonb_build_object('day',day,'clicks',clicks) order by day)
-      from (select clicked_at::date day,count(*) clicks from public.affiliate_clicks
+      select jsonb_agg(jsonb_build_object('day',activity_day,'clicks',clicks) order by activity_day)
+      from (select clicked_at::date activity_day,count(*) clicks from public.affiliate_clicks
         where clicked_at>=current_date-29 group by clicked_at::date) totals
     ),'[]'::jsonb),
     'top_products', coalesce((

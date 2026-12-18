@@ -56,16 +56,28 @@ async function fetchCsv(url: string) {
   if (!safeFeedUrl(url)) throw new Error("Use a public HTTPS feed URL.");
   let response: Response;
   try {
-    response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(20000), headers: { accept: "text/csv,text/tab-separated-values,application/octet-stream,*/*" } });
+    response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(30000), headers: { accept: "text/csv,text/tab-separated-values,application/gzip,application/octet-stream,*/*" } });
   } catch {
     throw new Error("Could not reach the saved feed. Check its address and retry.");
   }
   if (response.status >= 300 && response.status < 400) throw new Error("The feed redirected. Save the final HTTPS feed URL instead.");
   if (!response.ok) throw new Error(`The feed returned HTTP ${response.status}.`);
+
   const length = Number(response.headers.get("content-length") ?? 0);
-  if (length > 8_000_000) throw new Error("The feed is larger than the 8 MB import limit.");
+  const isGzip = url.toLowerCase().endsWith(".gz") || (response.headers.get("content-type") ?? "").includes("gzip") || (response.headers.get("content-disposition") ?? "").toLowerCase().includes(".gz");
+  if (length > (isGzip ? 25_000_000 : 250_000_000)) throw new Error(isGzip ? "The compressed feed is larger than the 25 MB limit." : "The feed is larger than the 250 MB import limit.");
+
+  if (isGzip) {
+    if (typeof DecompressionStream === "undefined") throw new Error("Gzip feeds are not supported by this Edge runtime.");
+    const decompressed = response.body?.pipeThrough(new DecompressionStream("gzip"));
+    if (!decompressed) throw new Error("The gzip feed could not be decompressed.");
+    const text = await new Response(decompressed).text();
+    if (new TextEncoder().encode(text).byteLength > 250_000_000) throw new Error("The decompressed feed is larger than the 250 MB import limit.");
+    return text;
+  }
+
   const text = await response.text();
-  if (new TextEncoder().encode(text).byteLength > 8_000_000) throw new Error("The feed is larger than the 8 MB import limit.");
+  if (new TextEncoder().encode(text).byteLength > 250_000_000) throw new Error("The feed is larger than the 250 MB import limit.");
   return text;
 }
 
@@ -102,7 +114,9 @@ Deno.serve(async (request) => {
   if (action === "save_feed") {
     const programmeId = clean(input.programmeId, 60), feedUrl = clean(input.feedUrl, 2000), mapping = mappingFrom(input.mapping);
     if (!/^[0-9a-f-]{36}$/i.test(programmeId) || !safeFeedUrl(feedUrl)) return reply(400, { error: "Choose a programme and provide a public HTTPS feed URL." });
-    const { error } = await admin.from("affiliate_feed_configs").upsert({ programme_id: programmeId, feed_url: feedUrl, feed_format: clean(input.format, 10) === "tsv" ? "tsv" : "csv", field_mapping: mapping, is_active: true, last_error: "", updated_at: new Date().toISOString() }, { onConflict: "programme_id" });
+    const requestedFormat = clean(input.format, 10).toLowerCase();
+    const feedFormat = requestedFormat === "tsv" ? "tsv" : requestedFormat === "gzip" ? "gzip" : "csv";
+    const { error } = await admin.from("affiliate_feed_configs").upsert({ programme_id: programmeId, feed_url: feedUrl, feed_format: feedFormat, field_mapping: mapping, is_active: true, last_error: "", updated_at: new Date().toISOString() }, { onConflict: "programme_id" });
     if (error) return reply(400, { error: "Could not save this feed configuration." });
     return reply(200, { ok: true, message: "Feed URL saved securely." });
   }
@@ -177,6 +191,15 @@ Deno.serve(async (request) => {
   let parsed: ReturnType<typeof parseCsv>;
   try { parsed = parseCsv(sourceText, separator); }
   catch (cause) { return reply(400, { error: cause instanceof Error ? cause.message : "The file could not be parsed." }); }
+
+  const requestedLimit = Number(input.maxRows ?? 0);
+  const maxRows = Number.isFinite(requestedLimit) && requestedLimit > 0
+    ? Math.min(Math.floor(requestedLimit), 5000)
+    : 0;
+  if (action === "run_feed" && maxRows > 0 && parsed.records.length > maxRows) {
+    parsed = { headers: parsed.headers, records: parsed.records.slice(0, maxRows) };
+  }
+
   const isTransactionImport = action === "import_transactions_csv";
   if (isTransactionImport && (!mapping.external_transaction_id || !mapping.commission_amount || !mapping.commission_currency))
     return reply(400, { error: "Map the transaction ID, commission amount and commission currency before importing." });
