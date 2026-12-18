@@ -30,6 +30,9 @@ yarn-error.*
 .DS_Store
 *.pem
 
+# local affiliate feed downloads and source archives
+/Affiliate Products/
+
 # local env files
 .env
 .env.*
