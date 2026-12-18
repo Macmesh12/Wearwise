@@ -1,6 +1,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-export default async function handler(request: IncomingMessage, response: ServerResponse) {
+export default async function handler(
+  request: IncomingMessage,
+  response: ServerResponse,
+) {
   if (request.method !== "GET") {
     response.statusCode = 405;
     response.setHeader("Allow", "GET");
@@ -27,7 +30,11 @@ export default async function handler(request: IncomingMessage, response: Server
     const result = await fetch(edgeUrl, {
       method: "GET",
       redirect: "manual",
-      headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, Accept: "text/plain" },
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+        Accept: "text/plain",
+      },
     });
     if (result.status !== 302) {
       response.statusCode = result.status;
