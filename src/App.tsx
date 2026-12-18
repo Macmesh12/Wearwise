@@ -900,7 +900,12 @@ function App() {
             ) || "/share.png"
           : "/share.png";
     property("og:site_name", "WearWise");
-    property("og:type", page === "product" ? "product" : "website");
+    property(
+      "og:type",
+      page === "product" || page === "affiliate-product"
+        ? "product"
+        : "website",
+    );
     property("og:title", title);
     property("og:description", description);
     property("og:url", canonical);
@@ -956,13 +961,13 @@ function App() {
             "@type": "ListItem",
             position: 1,
             name: "Home",
-            item: `${window.location.origin}/gh/`,
+            item: `${window.location.origin}/`,
           },
           {
             "@type": "ListItem",
             position: 2,
             name: "Shop",
-            item: `${window.location.origin}/gh/shop`,
+            item: `${window.location.origin}/shop`,
           },
           {
             "@type": "ListItem",
@@ -974,6 +979,12 @@ function App() {
       });
     }
     if (page === "affiliate-product" && selectedAffiliateProduct) {
+      const affiliateOffer = affiliateOffers.find(
+        (offer) =>
+          offer.product_id === selectedAffiliateProduct.id &&
+          offer.status === "active" &&
+          offer.is_available,
+      );
       graph.push({
         "@type": "Product",
         name: selectedAffiliateProduct.name,
@@ -985,6 +996,24 @@ function App() {
           ? { "@type": "Brand", name: selectedAffiliateProduct.brand }
           : undefined,
         category: selectedAffiliateProduct.category,
+        offers: affiliateOffer
+          ? {
+              "@type": "Offer",
+              url: `${window.location.origin}/go/${encodeURIComponent(affiliateOffer.id)}?country=${affiliateOffer.country_code}`,
+              price:
+                affiliateOffer.price == null
+                  ? undefined
+                  : Number(affiliateOffer.price).toFixed(2),
+              priceCurrency: affiliateOffer.currency_code,
+              availability: affiliateOffer.is_available
+                ? "https://schema.org/InStock"
+                : "https://schema.org/OutOfStock",
+              seller: {
+                "@type": "Organization",
+                name: affiliateOffer.retailer_name,
+              },
+            }
+          : undefined,
       });
       graph.push({
         "@type": "BreadcrumbList",
@@ -993,13 +1022,13 @@ function App() {
             "@type": "ListItem",
             position: 1,
             name: "Home",
-            item: `${window.location.origin}/${marketPath[market]}/`,
+            item: `${window.location.origin}/`,
           },
           {
             "@type": "ListItem",
             position: 2,
             name: "Shop",
-            item: `${window.location.origin}/${marketPath[market]}/shop`,
+            item: `${window.location.origin}/shop`,
           },
           {
             "@type": "ListItem",
@@ -1042,28 +1071,22 @@ function App() {
   useEffect(() => {
     if (page === "admin" || page === "payment-return") return;
     const target =
-      page === "product" && selectedProduct
-        ? `/${marketPath[market]}/product/${selectedProduct.seoSlug}`
-        : page === "design" && selectedDesign
-          ? `/${marketPath[market]}/design/${selectedDesign.id}`
-          : page === "request"
-            ? `/${marketPath[market]}/request/${selectedDesign?.id ?? "custom"}`
-            : undefined;
-    if (target && window.location.pathname !== target)
+      page === "home"
+        ? "/"
+        : page === "product" && selectedProduct
+          ? `/product/${encodeURIComponent(selectedProduct.seoSlug || selectedProduct.id)}`
+          : page === "affiliate-product" && selectedAffiliateProduct
+            ? affiliateProductUrl(market, selectedAffiliateProduct.slug)
+            : page === "design" && selectedDesign
+              ? `/design/${encodeURIComponent(selectedDesign.id)}`
+              : page === "request"
+                ? `/request/${encodeURIComponent(selectedDesign?.id ?? "custom")}`
+                : page === "shop"
+                  ? "/shop"
+                  : `/${page}`;
+    if (window.location.pathname !== target)
       window.history.replaceState({}, "", target);
-    if (!marketFromPath(window.location.pathname)) {
-      const root = `/${marketPath[market]}`;
-      window.history.replaceState(
-        {},
-        "",
-        page === "home"
-          ? `${root}/`
-          : page === "product" && selectedProduct
-            ? `${root}/product/${selectedProduct.seoSlug}`
-            : `${root}/${page}`,
-      );
-    }
-  }, [market, page, selectedProduct, selectedDesign]);
+  }, [market, page, selectedProduct, selectedAffiliateProduct, selectedDesign]);
 
   const selectOwnedProduct = (product: Product) => {
     setSelectedProduct(product);
@@ -1096,9 +1119,9 @@ function App() {
                       selectedAffiliateProduct?.slug ?? "",
                     )
                   : next === "design"
-                    ? `${root}/design/${selectedDesign?.id ?? ""}`
+                    ? `/design/${selectedDesign?.id ?? ""}`
                     : next === "request"
-                      ? `${root}/request/${selectedDesign?.id ?? "custom"}`
+                      ? `/request/${selectedDesign?.id ?? "custom"}`
                       : `/${next}`;
     window.history.pushState({}, "", targetPath);
     setMenuOpen(false);

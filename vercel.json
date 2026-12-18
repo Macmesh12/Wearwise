@@ -13,7 +13,7 @@
     },
     {
       "source": "/affiliate/:slug",
-      "destination": "/api/affiliate-share?market=gh&slug=:slug"
+      "destination": "/api/affiliate-share?slug=:slug"
     },
     {
       "source": "/:market/affiliate/:slug",
