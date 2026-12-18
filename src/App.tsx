@@ -803,10 +803,8 @@ function App() {
                       : `/${page}`;
     const canonical = `${window.location.origin}${routePath}`;
     const descriptions: Partial<Record<Page, string>> = {
-      home:
-        "Discover WearWise fashion, T-shirts, sneakers, streetwear and curated affiliate products from retailers worldwide.",
-      shop:
-        "Shop WearWise clothing and curated fashion, T-shirts, sneakers and affiliate products worldwide. Retailer checkout and delivery are handled by the retailer.",
+      home: "Discover WearWise fashion, T-shirts, sneakers, streetwear and curated affiliate products from retailers worldwide.",
+      shop: "Shop WearWise clothing and curated fashion, T-shirts, sneakers and affiliate products worldwide. Retailer checkout and delivery are handled by the retailer.",
       explore:
         "Browse original WearWise T-shirt designs created in Ghana and request a custom print.",
       track:
@@ -868,7 +866,6 @@ function App() {
         "track",
         "contact",
       ].includes(page) &&
-
       (page !== "affiliate-product" ||
         affiliateOffers.some(
           (o) =>
@@ -1092,17 +1089,17 @@ function App() {
             : next === "shop"
               ? "/shop"
               : next === "product"
-              ? `/product/${selectedProduct?.seoSlug ?? selectedProduct?.id ?? ""}`
-              : next === "affiliate-product"
-                ? affiliateProductUrl(
-                    market,
-                    selectedAffiliateProduct?.slug ?? "",
-                  )
-                : next === "design"
-                  ? `${root}/design/${selectedDesign?.id ?? ""}`
-                  : next === "request"
-                    ? `${root}/request/${selectedDesign?.id ?? "custom"}`
-                    : `/${next}`;
+                ? `/product/${selectedProduct?.seoSlug ?? selectedProduct?.id ?? ""}`
+                : next === "affiliate-product"
+                  ? affiliateProductUrl(
+                      market,
+                      selectedAffiliateProduct?.slug ?? "",
+                    )
+                  : next === "design"
+                    ? `${root}/design/${selectedDesign?.id ?? ""}`
+                    : next === "request"
+                      ? `${root}/request/${selectedDesign?.id ?? "custom"}`
+                      : `/${next}`;
     window.history.pushState({}, "", targetPath);
     setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1718,19 +1715,21 @@ function Shop({
 
   const source = shuffled.length > 0 ? shuffled : ownedProducts;
 
-  const filtered = category === "Affiliate products"
-    ? []
-    : source.filter(
-      (p) =>
-        (category === "All items" || p.category === category) &&
-        (p.name.toLowerCase().includes(query.toLowerCase()) ||
-          p.category.toLowerCase().includes(query.toLowerCase())),
-    )
-    .sort((a, b) => {
-      if (sort === "price-low") return a.price - b.price;
-      if (sort === "price-high") return b.price - a.price;
-      return 0;
-    });
+  const filtered =
+    category === "Affiliate products"
+      ? []
+      : source
+          .filter(
+            (p) =>
+              (category === "All items" || p.category === category) &&
+              (p.name.toLowerCase().includes(query.toLowerCase()) ||
+                p.category.toLowerCase().includes(query.toLowerCase())),
+          )
+          .sort((a, b) => {
+            if (sort === "price-low") return a.price - b.price;
+            if (sort === "price-high") return b.price - a.price;
+            return 0;
+          });
 
   const filteredAffiliates = marketAffiliates.filter(
     ({ product }) =>
