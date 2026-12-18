@@ -8,6 +8,7 @@ import {
     useMemo,
     useState,
 } from "react";
+import CustomerMarketingOptIn from "./CustomerMarketingOptIn";
 import {
     publicSupabaseAnonKey,
     publicSupabaseUrl,
@@ -4020,6 +4021,7 @@ function Footer({
           </div>
         </div>
       </div>
+      <CustomerMarketingOptIn />
       <div className="footer-bottom">
         <span>© 2026 WEARWISE GHANA</span>
         <span>NATIONWIDE</span>

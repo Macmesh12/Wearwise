@@ -24,3 +24,9 @@ verify_jwt = false
 
 [functions.wearwise-ai]
 verify_jwt = true
+
+[functions.customer-marketing-subscriptions]
+verify_jwt = false
+
+[functions.daily-customer-marketing]
+verify_jwt = false

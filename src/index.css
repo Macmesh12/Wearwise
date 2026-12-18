@@ -2385,6 +2385,31 @@ footer {
   margin-bottom: 18px;
   max-width: 190px;
 }
+.customer-marketing-optin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-top: 1px solid #303030;
+  padding: 18px 0;
+}
+.customer-marketing-optin > div {
+  display: grid;
+  gap: 5px;
+}
+.customer-marketing-optin strong {
+  color: var(--white);
+  font-size: 13px;
+}
+.customer-marketing-optin small {
+  color: #888;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.customer-marketing-optin .custom-request-link {
+  margin: 0;
+  max-width: 210px;
+}
 .footer-bottom {
   border-top: 1px solid #303030;
   padding-top: 24px;
@@ -2789,6 +2814,11 @@ footer {
   }
   .footer-brand {
     align-items: center;
+  }
+  .customer-marketing-optin {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
   }
   .footer-identity .custom-request-link {
     width: min(100%, 240px);
