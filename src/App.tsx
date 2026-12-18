@@ -1518,9 +1518,9 @@ function Home({
         <div className="hero-image">
           <img src={photos.hero} alt="Two models wearing black streetwear" />
           <div className="image-stamp">
-            ACCRA
+            NATION
             <br />
-            GHANA
+            WIDE
           </div>
         </div>
         <div className="hero-index">01 / 04</div>
@@ -4022,7 +4022,7 @@ function Footer({
       </div>
       <div className="footer-bottom">
         <span>© 2026 WEARWISE GHANA</span>
-        <span>EVERYWHERE IN ACCRA</span>
+        <span>NATIONWIDE</span>
       </div>
     </footer>
   );
