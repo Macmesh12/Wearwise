@@ -8,16 +8,16 @@
       "destination": "/api/affiliate-redirect?id=:id"
     },
     {
-      "destination": "/api/affiliate-share-global?slug=:slug"
+      "source": "/sitemap.xml",
       "destination": "/api/sitemap.xml"
     },
     {
+      "source": "/affiliate/:slug",
       "destination": "/api/affiliate-share-global?slug=:slug"
-      "destination": "/api/affiliate-share?slug=:slug"
     },
     {
       "source": "/:market/affiliate/:slug",
-      "destination": "/api/affiliate-share?market=:market&slug=:slug"
+      "destination": "/api/affiliate-share-global?slug=:slug"
     },
     {
       "source": "/share/product/:id/:image",
