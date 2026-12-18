@@ -255,20 +255,18 @@ Deno.serve(async (request) => {
         : requestedFormat === "gzip"
           ? "gzip"
           : "csv";
-    const { error } = await admin
-      .from("affiliate_feed_configs")
-      .upsert(
-        {
-          programme_id: programmeId,
-          feed_url: feedUrl,
-          feed_format: feedFormat,
-          field_mapping: mapping,
-          is_active: true,
-          last_error: "",
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "programme_id" },
-      );
+    const { error } = await admin.from("affiliate_feed_configs").upsert(
+      {
+        programme_id: programmeId,
+        feed_url: feedUrl,
+        feed_format: feedFormat,
+        field_mapping: mapping,
+        is_active: true,
+        last_error: "",
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "programme_id" },
+    );
     if (error)
       return reply(400, { error: "Could not save this feed configuration." });
     return reply(200, { ok: true, message: "Feed URL saved securely." });
@@ -572,26 +570,23 @@ Deno.serve(async (request) => {
         ].includes(rawStatus)
           ? rawStatus
           : "unknown";
-        const { error } = await admin
-          .from("affiliate_transactions")
-          .upsert(
-            {
-              programme_id: programmeId,
-              external_transaction_id: externalId,
-              country_code: country || null,
-              transaction_date: isoDate(value(record, "transaction_date")),
-              order_amount: orderAmount,
-              order_currency: orderCurrency || null,
-              commission_amount: commission,
-              commission_currency: commissionCurrency,
-              status,
-              source:
-                clean(input.reportSource, 80) || programme.advertiser_name,
-              notes: value(record, "notes"),
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: "programme_id,external_transaction_id" },
-          );
+        const { error } = await admin.from("affiliate_transactions").upsert(
+          {
+            programme_id: programmeId,
+            external_transaction_id: externalId,
+            country_code: country || null,
+            transaction_date: isoDate(value(record, "transaction_date")),
+            order_amount: orderAmount,
+            order_currency: orderCurrency || null,
+            commission_amount: commission,
+            commission_currency: commissionCurrency,
+            status,
+            source: clean(input.reportSource, 80) || programme.advertiser_name,
+            notes: value(record, "notes"),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "programme_id,external_transaction_id" },
+        );
         if (error) throw new Error("Could not save this report transaction.");
         imported++;
       } catch (cause) {
@@ -647,10 +642,12 @@ Deno.serve(async (request) => {
     const externalId = value(record, "advertiser_product_id");
     const name = value(record, "name");
     const mappedCountry = value(record, "country_code").toUpperCase();
-    const defaultCountry = clean(input.defaultCountry, 10).toUpperCase() || "US";
-    const country = mappedCountry && countryCurrencies[mappedCountry]
-      ? mappedCountry
-      : defaultCountry;
+    const defaultCountry =
+      clean(input.defaultCountry, 10).toUpperCase() || "US";
+    const country =
+      mappedCountry && countryCurrencies[mappedCountry]
+        ? mappedCountry
+        : defaultCountry;
     const key = `${externalId.toLowerCase()}|${country}`;
     if (externalId && country && processed.has(key)) {
       duplicates++;
@@ -766,47 +763,43 @@ Deno.serve(async (request) => {
             throw new Error(
               "Retailer and affiliate tracking URLs must use HTTPS.",
             );
-          const { error } = await admin
-            .from("affiliate_offers")
-            .upsert(
-              {
-                product_id: productId,
-                programme_id: programmeId,
-                country_code: country,
-                retailer_name: retailerName,
-                retailer_url: retailer.toString(),
-                tracking_url: tracker.toString(),
-                price,
-                currency_code: countryCurrencies[country],
-                is_available: available,
-                affiliate_program: programme.advertiser_name,
-                last_verified_at: available
-                  ? (isoDate(value(record, "last_verified_at")) ??
-                    new Date().toISOString())
-                  : null,
-                status: "active",
-                updated_at: new Date().toISOString(),
-              },
-              { onConflict: "product_id,country_code,retailer_name" },
-            );
+          const { error } = await admin.from("affiliate_offers").upsert(
+            {
+              product_id: productId,
+              programme_id: programmeId,
+              country_code: country,
+              retailer_name: retailerName,
+              retailer_url: retailer.toString(),
+              tracking_url: tracker.toString(),
+              price,
+              currency_code: countryCurrencies[country],
+              is_available: available,
+              affiliate_program: programme.advertiser_name,
+              last_verified_at: available
+                ? (isoDate(value(record, "last_verified_at")) ??
+                  new Date().toISOString())
+                : null,
+              status: "active",
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "product_id,country_code,retailer_name" },
+          );
           if (error)
             throw new Error(
               "Could not save the retailer offer for this country.",
             );
         }
-        await admin
-          .from("affiliate_product_countries")
-          .upsert(
-            {
-              product_id: productId,
-              country_code: country,
-              eligibility: available ? "verified" : "unverified",
-              evidence_source: source,
-              verified_at: available ? new Date().toISOString() : null,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: "product_id,country_code" },
-          );
+        await admin.from("affiliate_product_countries").upsert(
+          {
+            product_id: productId,
+            country_code: country,
+            eligibility: available ? "verified" : "unverified",
+            evidence_source: source,
+            verified_at: available ? new Date().toISOString() : null,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "product_id,country_code" },
+        );
       }
     } catch (cause) {
       failed++;

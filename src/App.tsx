@@ -1,11 +1,19 @@
-import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useState } from "react";
 import { Analytics } from "@vercel/analytics/react";
-const Admin = lazy(() => import("./Admin"));
 import {
-  publicSupabaseAnonKey,
-  publicSupabaseUrl,
-  supabase,
+    createContext,
+    lazy,
+    Suspense,
+    useContext,
+    useEffect,
+    useMemo,
+    useState,
+} from "react";
+import {
+    publicSupabaseAnonKey,
+    publicSupabaseUrl,
+    supabase,
 } from "./lib/supabase";
+const Admin = lazy(() => import("./Admin"));
 
 type Page =
   | "home"
@@ -52,8 +60,27 @@ type Product = {
   seoSlug: string;
 };
 type MarketCode = "GH" | "GB" | "US" | "CA";
-type AffiliateProduct = { id:string;name:string;slug:string;description:string;brand:string;category:string;image_urls:string[];status:string };
-type AffiliateOffer = { id:string;product_id:string;country_code:MarketCode;retailer_name:string;price:number|string|null;currency_code:"GHS"|"GBP"|"USD"|"CAD";is_available:boolean;last_verified_at:string;status:string };
+type AffiliateProduct = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  brand: string;
+  category: string;
+  image_urls: string[];
+  status: string;
+};
+type AffiliateOffer = {
+  id: string;
+  product_id: string;
+  country_code: MarketCode;
+  retailer_name: string;
+  price: number | string | null;
+  currency_code: "GHS" | "GBP" | "USD" | "CAD";
+  is_available: boolean;
+  last_verified_at: string;
+  status: string;
+};
 type AdditionalCostOption = {
   id: string;
   name: string;
@@ -107,15 +134,67 @@ const CatalogContext = createContext<{
   affiliateProducts: AffiliateProduct[];
   affiliateOffers: AffiliateOffer[];
   market: MarketCode;
-}>({ products: [], designs: [], deliveryWindow: null, affiliateProducts: [], affiliateOffers: [], market:"GH" });
+}>({
+  products: [],
+  designs: [],
+  deliveryWindow: null,
+  affiliateProducts: [],
+  affiliateOffers: [],
+  market: "GH",
+});
 const useCatalog = () => useContext(CatalogContext);
 
-const marketPath: Record<MarketCode,string> = { GH:"gh", GB:"uk", US:"us", CA:"ca" };
-const marketNames: Record<MarketCode,string> = { GH:"Ghana", GB:"United Kingdom", US:"United States", CA:"Canada" };
-const marketLocales: Record<MarketCode,string> = { GH:"en-GH", GB:"en-GB", US:"en-US", CA:"en-CA" };
-const marketFromPath=(path:string):MarketCode|null=>{const segment=path.split("/").filter(Boolean)[0]?.toLowerCase();return segment==="gh"?"GH":segment==="uk"?"GB":segment==="us"?"US":segment==="ca"?"CA":null};
-const pageFromPath=(path:string):Page=>{if(path==="/admin")return "admin";if(path==="/payment-return")return "payment-return";const parts=path.split("/").filter(Boolean);const offset=marketFromPath(path)?1:0;const route=parts[offset];if(!route)return "home";if(route==="shop")return "shop";if(route==="explore")return "explore";if(route==="product")return "product";if(route==="affiliate")return "affiliate-product";if(route==="design")return "design";if(route==="request")return "request";if(route==="cart")return "cart";if(route==="checkout")return "checkout";if(route==="track")return "track";if(route==="contact")return "contact";return "home";};
-const affiliateProductUrl=(market:MarketCode,slug:string)=>`/${marketPath[market]}/affiliate/${encodeURIComponent(slug)}`;
+const marketPath: Record<MarketCode, string> = {
+  GH: "gh",
+  GB: "uk",
+  US: "us",
+  CA: "ca",
+};
+const marketNames: Record<MarketCode, string> = {
+  GH: "Ghana",
+  GB: "United Kingdom",
+  US: "United States",
+  CA: "Canada",
+};
+const marketLocales: Record<MarketCode, string> = {
+  GH: "en-GH",
+  GB: "en-GB",
+  US: "en-US",
+  CA: "en-CA",
+};
+const marketFromPath = (path: string): MarketCode | null => {
+  const segment = path.split("/").filter(Boolean)[0]?.toLowerCase();
+  return segment === "gh"
+    ? "GH"
+    : segment === "uk"
+      ? "GB"
+      : segment === "us"
+        ? "US"
+        : segment === "ca"
+          ? "CA"
+          : null;
+};
+const pageFromPath = (path: string): Page => {
+  if (path === "/admin") return "admin";
+  if (path === "/payment-return") return "payment-return";
+  const parts = path.split("/").filter(Boolean);
+  const offset = marketFromPath(path) ? 1 : 0;
+  const route = parts[offset];
+  if (!route) return "home";
+  if (route === "shop") return "shop";
+  if (route === "explore") return "explore";
+  if (route === "product") return "product";
+  if (route === "affiliate") return "affiliate-product";
+  if (route === "design") return "design";
+  if (route === "request") return "request";
+  if (route === "cart") return "cart";
+  if (route === "checkout") return "checkout";
+  if (route === "track") return "track";
+  if (route === "contact") return "contact";
+  return "home";
+};
+const affiliateProductUrl = (market: MarketCode, slug: string) =>
+  `/${marketPath[market]}/affiliate/${encodeURIComponent(slug)}`;
 
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
@@ -297,12 +376,23 @@ function TextArea({
 function App() {
   const [products, setProducts] = useState<Product[]>([]);
   const [designs, setDesigns] = useState<Design[]>([]);
-  const [affiliateProducts,setAffiliateProducts]=useState<AffiliateProduct[]>([]);
-  const [affiliateOffers,setAffiliateOffers]=useState<AffiliateOffer[]>([]);
-  const [market,setMarket]=useState<MarketCode>(()=>{
-    const fromPath=marketFromPath(window.location.pathname);
-    if(fromPath)return fromPath;
-    try{const stored=localStorage.getItem("wearwise-market");if(stored==="GH"||stored==="GB"||stored==="US"||stored==="CA")return stored}catch{}
+  const [affiliateProducts, setAffiliateProducts] = useState<
+    AffiliateProduct[]
+  >([]);
+  const [affiliateOffers, setAffiliateOffers] = useState<AffiliateOffer[]>([]);
+  const [market, setMarket] = useState<MarketCode>(() => {
+    const fromPath = marketFromPath(window.location.pathname);
+    if (fromPath) return fromPath;
+    try {
+      const stored = localStorage.getItem("wearwise-market");
+      if (
+        stored === "GH" ||
+        stored === "GB" ||
+        stored === "US" ||
+        stored === "CA"
+      )
+        return stored;
+    } catch {}
     return "GH";
   });
   const [deliveryWindow, setDeliveryWindow] = useState<DeliveryWindow | null>(
@@ -311,14 +401,17 @@ function App() {
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState("");
   const [catalogReloadKey, setCatalogReloadKey] = useState(0);
-  const [page, setPage] = useState<Page>(() => pageFromPath(window.location.pathname));
+  const [page, setPage] = useState<Page>(() =>
+    pageFromPath(window.location.pathname),
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const [cartItems, setCartItems] = useState<CartLineItem[]>([]);
   const [cartProduct, setCartProduct] = useState<Product | null>(null);
   const [initialCategory, setInitialCategory] = useState<string | null>(null);
   const [discount, setDiscount] = useState<AppliedDiscount | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [selectedAffiliateProduct,setSelectedAffiliateProduct]=useState<AffiliateProduct|null>(null);
+  const [selectedAffiliateProduct, setSelectedAffiliateProduct] =
+    useState<AffiliateProduct | null>(null);
   const [selectedDesign, setSelectedDesign] = useState<Design | null>(null);
   const [toast, setToast] = useState("");
   const [deferredPrompt, setDeferredPrompt] = useState<Event | null>(null);
@@ -333,7 +426,13 @@ function App() {
         return;
       }
       setCatalogLoading(true);
-      const [itemResult, designResult, variantResult, affiliateProductResult, affiliateOfferResult] = await Promise.all([
+      const [
+        itemResult,
+        designResult,
+        variantResult,
+        affiliateProductResult,
+        affiliateOfferResult,
+      ] = await Promise.all([
         supabase
           .from("store_items")
           .select(
@@ -352,15 +451,21 @@ function App() {
           .from("product_variants")
           .select("product_id,size,color,selling_price")
           .eq("status", "active"),
-        supabase.from("affiliate_products").select("id,name,slug,description,brand,category,image_urls,status").eq("status","active").order("created_at",{ascending:false}),
-        supabase.from("affiliate_offers").select("id,product_id,country_code,retailer_name,price,currency_code,is_available,last_verified_at,status").eq("status","active").eq("is_available",true),
+        supabase
+          .from("affiliate_products")
+          .select("id,name,slug,description,brand,category,image_urls,status")
+          .eq("status", "active")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("affiliate_offers")
+          .select(
+            "id,product_id,country_code,retailer_name,price,currency_code,is_available,last_verified_at,status",
+          )
+          .eq("status", "active")
+          .eq("is_available", true),
       ]);
       if (!active) return;
-      if (
-        itemResult.error ||
-        designResult.error ||
-        variantResult.error
-      )
+      if (itemResult.error || designResult.error || variantResult.error)
         setCatalogError(
           "We could not load the catalogue. Refresh to try again.",
         );
@@ -394,7 +499,7 @@ function App() {
           return {
             id: item.id,
             name: item.name,
-            seoSlug:item.seo_slug,
+            seoSlug: item.seo_slug,
             category: item.category,
             description: item.description ?? "",
             price: Number(item.price) || 0,
@@ -440,9 +545,14 @@ function App() {
             .getPublicUrl(design.image_path, { download: true }).data.publicUrl,
         })),
       );
-      setAffiliateProducts((affiliateProductResult.data??[]) as AffiliateProduct[]);
-      setAffiliateOffers((affiliateOfferResult.data??[]) as AffiliateOffer[]);
-      if(affiliateProductResult.error||affiliateOfferResult.error)setCatalogError("International affiliate recommendations are temporarily unavailable.");
+      setAffiliateProducts(
+        (affiliateProductResult.data ?? []) as AffiliateProduct[],
+      );
+      setAffiliateOffers((affiliateOfferResult.data ?? []) as AffiliateOffer[]);
+      if (affiliateProductResult.error || affiliateOfferResult.error)
+        setCatalogError(
+          "International affiliate recommendations are temporarily unavailable.",
+        );
       setCatalogLoading(false);
     }
     void loadCatalog();
@@ -470,17 +580,14 @@ function App() {
           maxDays: Number(data.delivery_max_days),
         });
         setCatalogError((current) =>
-          current.startsWith("Could not load delivery window:")
-            ? ""
-            : current,
+          current.startsWith("Could not load delivery window:") ? "" : current,
         );
       } else {
         setDeliveryWindow(null);
       }
     };
     const refreshWhenVisible = () => {
-      if (document.visibilityState === "visible")
-        void loadDeliveryWindow();
+      if (document.visibilityState === "visible") void loadDeliveryWindow();
     };
     void loadDeliveryWindow();
     window.addEventListener("focus", refreshWhenVisible);
@@ -496,29 +603,46 @@ function App() {
   useEffect(() => {
     if (!catalogLoading) {
       const params = new URLSearchParams(window.location.search);
-      const parts=window.location.pathname.split("/").filter(Boolean);
-      const pathMarket=marketFromPath(window.location.pathname);
-      const routeIndex=pathMarket?1:0;
-      const productSegment=parts[routeIndex]==="product"?parts[routeIndex+1]:null;
+      const parts = window.location.pathname.split("/").filter(Boolean);
+      const pathMarket = marketFromPath(window.location.pathname);
+      const routeIndex = pathMarket ? 1 : 0;
+      const productSegment =
+        parts[routeIndex] === "product" ? parts[routeIndex + 1] : null;
       const productId = params.get("product") ?? productSegment;
       if (productId) {
-        const match = products.find((p) => p.id === productId||p.seoSlug===productId);
+        const match = products.find(
+          (p) => p.id === productId || p.seoSlug === productId,
+        );
         if (match) {
           setSelectedProduct(match);
-          if(page!=="product")setPage("product");
-          if(pathMarket)setMarket(pathMarket);
+          if (page !== "product") setPage("product");
+          if (pathMarket) setMarket(pathMarket);
         }
       }
-      if(parts[routeIndex]==="affiliate"){
-        const affiliate=affiliateProducts.find(p=>p.slug===parts[routeIndex+1]);
-        if(affiliate){setSelectedAffiliateProduct(affiliate);setPage("affiliate-product");if(pathMarket)setMarket(pathMarket)}
+      if (parts[routeIndex] === "affiliate") {
+        const affiliate = affiliateProducts.find(
+          (p) => p.slug === parts[routeIndex + 1],
+        );
+        if (affiliate) {
+          setSelectedAffiliateProduct(affiliate);
+          setPage("affiliate-product");
+          if (pathMarket) setMarket(pathMarket);
+        }
       }
-      const route=parts[routeIndex];
-      const designSegment=route==="design"||route==="request"?parts[routeIndex+1]:null;
-      if(designSegment&&designSegment!=="custom"){
-        const design=designs.find(d=>d.id===designSegment);
-        if(design){setSelectedDesign(design);if(route==="design")setPage("design");else setPage("request")}
-      }else if(route==="request"&&designSegment==="custom")setSelectedDesign(null);
+      const route = parts[routeIndex];
+      const designSegment =
+        route === "design" || route === "request"
+          ? parts[routeIndex + 1]
+          : null;
+      if (designSegment && designSegment !== "custom") {
+        const design = designs.find((d) => d.id === designSegment);
+        if (design) {
+          setSelectedDesign(design);
+          if (route === "design") setPage("design");
+          else setPage("request");
+        }
+      } else if (route === "request" && designSegment === "custom")
+        setSelectedDesign(null);
     }
   }, [catalogLoading, products, designs, affiliateProducts, page]);
 
@@ -581,31 +705,57 @@ function App() {
 
   useEffect(() => {
     const onPopState = () => {
-      const routeMarket=marketFromPath(window.location.pathname);
-      if(routeMarket){setMarket(routeMarket);try{localStorage.setItem("wearwise-market",routeMarket)}catch{}}
+      const routeMarket = marketFromPath(window.location.pathname);
+      if (routeMarket) {
+        setMarket(routeMarket);
+        try {
+          localStorage.setItem("wearwise-market", routeMarket);
+        } catch {}
+      }
       const params = new URLSearchParams(window.location.search);
-      const parts=window.location.pathname.split("/").filter(Boolean);
-      const offset=routeMarket?1:0;
-      const productId = params.get("product")??(parts[offset]==="product"?parts[offset+1]:null);
+      const parts = window.location.pathname.split("/").filter(Boolean);
+      const offset = routeMarket ? 1 : 0;
+      const productId =
+        params.get("product") ??
+        (parts[offset] === "product" ? parts[offset + 1] : null);
       if (productId) {
-        const match = products.find((p) => p.id === productId||p.seoSlug===productId);
+        const match = products.find(
+          (p) => p.id === productId || p.seoSlug === productId,
+        );
         if (match) {
           setSelectedProduct(match);
           setPage("product");
           return;
         }
       }
-      const route=parts[offset],affiliateSlug=route==="affiliate"?parts[offset+1]:null;
-      if(affiliateSlug){const affiliate=affiliateProducts.find(p=>p.slug===affiliateSlug);if(affiliate){setSelectedAffiliateProduct(affiliate);setPage("affiliate-product");return}}
-      const designId=route==="design"||route==="request"?parts[offset+1]:null;
-      if(designId&&designId!=="custom"){
-        const design=designs.find(d=>d.id===designId);if(design){setSelectedDesign(design);setPage(route as Page);return}
-      }else if(route==="request"&&designId==="custom")setSelectedDesign(null);
+      const route = parts[offset],
+        affiliateSlug = route === "affiliate" ? parts[offset + 1] : null;
+      if (affiliateSlug) {
+        const affiliate = affiliateProducts.find(
+          (p) => p.slug === affiliateSlug,
+        );
+        if (affiliate) {
+          setSelectedAffiliateProduct(affiliate);
+          setPage("affiliate-product");
+          return;
+        }
+      }
+      const designId =
+        route === "design" || route === "request" ? parts[offset + 1] : null;
+      if (designId && designId !== "custom") {
+        const design = designs.find((d) => d.id === designId);
+        if (design) {
+          setSelectedDesign(design);
+          setPage(route as Page);
+          return;
+        }
+      } else if (route === "request" && designId === "custom")
+        setSelectedDesign(null);
       setPage(pageFromPath(window.location.pathname));
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [products,designs,affiliateProducts]);
+  }, [products, designs, affiliateProducts]);
 
   useEffect(() => {
     const pageTitles: Partial<Record<Page, string>> = {
@@ -627,57 +777,363 @@ function App() {
         ? `${selectedProduct.name} | WearWise`
         : page === "affiliate-product" && selectedAffiliateProduct
           ? `${selectedAffiliateProduct.name} | WearWise`
-        : page === "design" && selectedDesign
-          ? `${selectedDesign.name} | WearWise`
-          : (pageTitles[page] ?? "WearWise | Ghanaian Streetwear");
+          : page === "design" && selectedDesign
+            ? `${selectedDesign.name} | WearWise`
+            : (pageTitles[page] ?? "WearWise | Ghanaian Streetwear");
   }, [page, selectedProduct, selectedAffiliateProduct, selectedDesign]);
 
-  useEffect(()=>{
-    const routePath=page==="product"&&selectedProduct?`/${marketPath[market]}/product/${encodeURIComponent(selectedProduct.seoSlug||selectedProduct.id)}`:page==="affiliate-product"&&selectedAffiliateProduct?affiliateProductUrl(market,selectedAffiliateProduct.slug):page==="design"&&selectedDesign?`/${marketPath[market]}/design/${encodeURIComponent(selectedDesign.id)}`:page==="request"?`/${marketPath[market]}/request/${encodeURIComponent(selectedDesign?.id??"custom")}`:page==="home"?`/${marketPath[market]}/`:page==="admin"?"/admin":page==="payment-return"?"/payment-return":`/${marketPath[market]}/${page}`;
-    const canonical=`${window.location.origin}${routePath}`;
-    const shopMarkets=new Set<MarketCode>(["GH",...affiliateOffers.filter(o=>o.status==="active"&&o.is_available&&o.last_verified_at&&Date.now()-new Date(o.last_verified_at).getTime()<90*86400000).map(o=>o.country_code)]);
-    const descriptions:Partial<Record<Page,string>>={home:market==="GH"?"Explore WearWise streetwear and original T-shirt designs from Accra, Ghana.":`Discover WearWise's verified affiliate fashion picks for ${marketNames[market]}. Retailer availability is checked before products are listed.`,shop:market==="GH"?"Shop WearWise clothing in Ghana, with sizes, colours, secure Paystack checkout and local delivery.":`Shop verified fashion recommendations available to customers in ${marketNames[market]}. Retailer checkout, delivery and returns are handled by the retailer.`,explore:"Browse original WearWise T-shirt designs created in Ghana and request a custom print.",track:"Look up the latest status of a WearWise order or design request using your code and phone number."};
-    const description=page==="product"&&selectedProduct?`${selectedProduct.description||"WearWise clothing designed in Ghana."} GHS ${selectedProduct.price.toLocaleString()}.`:page==="affiliate-product"&&selectedAffiliateProduct?`${selectedAffiliateProduct.description||"A fashion recommendation curated by WearWise."} See current country availability and retailer details.`:page==="design"&&selectedDesign?`Explore ${selectedDesign.name}, an original WearWise design available for custom T-shirt requests.`:descriptions[page]??"WearWise is a Ghanaian streetwear brand with original designs and curated fashion recommendations.";
-    const title=page==="product"&&selectedProduct?`${selectedProduct.name} | WearWise`:page==="affiliate-product"&&selectedAffiliateProduct?`${selectedAffiliateProduct.name} | WearWise`:page==="design"&&selectedDesign?`${selectedDesign.name} | WearWise`:page==="shop"?`Shop in ${marketNames[market]} | WearWise`:page==="home"?`WearWise | Streetwear and Fashion in ${marketNames[market]}`:document.title;
-    document.title=title;
-    document.documentElement.lang=marketLocales[market];
-    const named=(name:string,value:string)=>{let el=document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);if(!el){el=document.createElement("meta");el.name=name;document.head.appendChild(el)}el.content=value};
-    const property=(name:string,value:string)=>{let el=document.head.querySelector<HTMLMetaElement>(`meta[property="${name}"]`);if(!el){el=document.createElement("meta");el.setAttribute("property",name);document.head.appendChild(el)}el.content=value};
-    named("description",description);
-    const shouldIndex=!["admin","payment-return","cart","checkout","request","track","contact"].includes(page)&&(market==="GH"||shopMarkets.has(market))&&!(page==="product"&&market!=="GH")&&(page!=="affiliate-product"||affiliateOffers.some(o=>o.product_id===selectedAffiliateProduct?.id&&o.status==="active"&&o.is_available));
-    named("robots",shouldIndex?"index,follow":"noindex,follow");
-    let canonicalLink=document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');if(!canonicalLink){canonicalLink=document.createElement("link");canonicalLink.rel="canonical";document.head.appendChild(canonicalLink)}canonicalLink.href=canonical;
-    document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach(link=>link.remove());
-    const isMarketListing=page==="home"||page==="shop";
-    if(isMarketListing){for(const code of shopMarkets){const slug=marketPath[code],route=page==="home"?`/${slug}/`:`/${slug}/shop`;const alternate=document.createElement("link");alternate.rel="alternate";alternate.hreflang=marketLocales[code];alternate.href=`${window.location.origin}${route}`;document.head.appendChild(alternate)}if(shopMarkets.size>1){const fallback=document.createElement("link");fallback.rel="alternate";fallback.hreflang="x-default";fallback.href=`${window.location.origin}/gh/`;document.head.appendChild(fallback)}}
-    const previewImage=page==="product"&&selectedProduct?(selectedProduct.images[activeImage]||selectedProduct.images[0]):page==="affiliate-product"?selectedAffiliateProduct?.image_urls.find(image=>/^https:\/\//i.test(image))||"/share.png":"/share.png";
-    property("og:site_name","WearWise");property("og:type",page==="product"?"product":"website");property("og:title",title);property("og:description",description);property("og:url",canonical);property("og:image",new URL(previewImage,window.location.origin).toString());
-    named("twitter:card","summary_large_image");named("twitter:title",title);named("twitter:description",description);named("twitter:image",new URL(previewImage,window.location.origin).toString());
-    const graph:Record<string,unknown>[]=[{"@type":"Organization","@id":`${window.location.origin}/#organization`,name:"WearWise",url:window.location.origin,logo:`${window.location.origin}/pwa-icon-512.png`,address:{"@type":"PostalAddress",addressCountry:"GH"}}];
-    if(page==="home")graph.push({"@type":"WebSite","@id":`${window.location.origin}/#website`,url:window.location.origin,name:"WearWise",publisher:{"@id":`${window.location.origin}/#organization`}});
-    if(page==="product"&&selectedProduct){graph.push({"@type":"Product",name:selectedProduct.name,description:selectedProduct.description||description,image:selectedProduct.images.filter(Boolean),brand:{"@type":"Brand",name:"WearWise"},sku:selectedProduct.id,offers:{"@type":"Offer",url:canonical,price:Number(selectedProduct.price).toFixed(2),priceCurrency:"GHS",seller:{"@id":`${window.location.origin}/#organization`}}});graph.push({"@type":"BreadcrumbList",itemListElement:[{"@type":"ListItem",position:1,name:"Home",item:`${window.location.origin}/gh/`},{"@type":"ListItem",position:2,name:"Shop",item:`${window.location.origin}/gh/shop`},{"@type":"ListItem",position:3,name:selectedProduct.name,item:canonical}]})}
-    if(page==="affiliate-product"&&selectedAffiliateProduct){graph.push({"@type":"Product",name:selectedAffiliateProduct.name,description:selectedAffiliateProduct.description||description,image:selectedAffiliateProduct.image_urls.filter(url=>/^https:\/\//i.test(url)),brand:selectedAffiliateProduct.brand?{"@type":"Brand",name:selectedAffiliateProduct.brand}:undefined,category:selectedAffiliateProduct.category});graph.push({"@type":"BreadcrumbList",itemListElement:[{"@type":"ListItem",position:1,name:"Home",item:`${window.location.origin}/${marketPath[market]}/`},{"@type":"ListItem",position:2,name:"Shop",item:`${window.location.origin}/${marketPath[market]}/shop`},{"@type":"ListItem",position:3,name:selectedAffiliateProduct.name,item:canonical}]})}
-    if(page==="design"&&selectedDesign)graph.push({"@type":"VisualArtwork",name:selectedDesign.name,image:selectedDesign.image,creator:{"@id":`${window.location.origin}/#organization`},artform:"T-shirt graphic design"});
-    let schema=document.getElementById("wearwise-jsonld");if(!schema){schema=document.createElement("script");schema.id="wearwise-jsonld";schema.setAttribute("type","application/ld+json");document.head.appendChild(schema)}schema.textContent=JSON.stringify({"@context":"https://schema.org","@graph":graph});
-  },[page,market,selectedProduct,selectedAffiliateProduct,selectedDesign,activeImage,affiliateOffers]);
+  useEffect(() => {
+    const routePath =
+      page === "product" && selectedProduct
+        ? `/${marketPath[market]}/product/${encodeURIComponent(selectedProduct.seoSlug || selectedProduct.id)}`
+        : page === "affiliate-product" && selectedAffiliateProduct
+          ? affiliateProductUrl(market, selectedAffiliateProduct.slug)
+          : page === "design" && selectedDesign
+            ? `/${marketPath[market]}/design/${encodeURIComponent(selectedDesign.id)}`
+            : page === "request"
+              ? `/${marketPath[market]}/request/${encodeURIComponent(selectedDesign?.id ?? "custom")}`
+              : page === "home"
+                ? `/${marketPath[market]}/`
+                : page === "admin"
+                  ? "/admin"
+                  : page === "payment-return"
+                    ? "/payment-return"
+                    : `/${marketPath[market]}/${page}`;
+    const canonical = `${window.location.origin}${routePath}`;
+    const shopMarkets = new Set<MarketCode>([
+      "GH",
+      ...affiliateOffers
+        .filter(
+          (o) =>
+            o.status === "active" &&
+            o.is_available &&
+            o.last_verified_at &&
+            Date.now() - new Date(o.last_verified_at).getTime() < 90 * 86400000,
+        )
+        .map((o) => o.country_code),
+    ]);
+    const descriptions: Partial<Record<Page, string>> = {
+      home:
+        market === "GH"
+          ? "Explore WearWise streetwear and original T-shirt designs from Accra, Ghana."
+          : `Discover WearWise's verified affiliate fashion picks for ${marketNames[market]}. Retailer availability is checked before products are listed.`,
+      shop:
+        market === "GH"
+          ? "Shop WearWise clothing in Ghana, with sizes, colours, secure Paystack checkout and local delivery."
+          : `Shop verified fashion recommendations available to customers in ${marketNames[market]}. Retailer checkout, delivery and returns are handled by the retailer.`,
+      explore:
+        "Browse original WearWise T-shirt designs created in Ghana and request a custom print.",
+      track:
+        "Look up the latest status of a WearWise order or design request using your code and phone number.",
+    };
+    const description =
+      page === "product" && selectedProduct
+        ? `${selectedProduct.description || "WearWise clothing designed in Ghana."} GHS ${selectedProduct.price.toLocaleString()}.`
+        : page === "affiliate-product" && selectedAffiliateProduct
+          ? `${selectedAffiliateProduct.description || "A fashion recommendation curated by WearWise."} See current country availability and retailer details.`
+          : page === "design" && selectedDesign
+            ? `Explore ${selectedDesign.name}, an original WearWise design available for custom T-shirt requests.`
+            : (descriptions[page] ??
+              "WearWise is a Ghanaian streetwear brand with original designs and curated fashion recommendations.");
+    const title =
+      page === "product" && selectedProduct
+        ? `${selectedProduct.name} | WearWise`
+        : page === "affiliate-product" && selectedAffiliateProduct
+          ? `${selectedAffiliateProduct.name} | WearWise`
+          : page === "design" && selectedDesign
+            ? `${selectedDesign.name} | WearWise`
+            : page === "shop"
+              ? `Shop in ${marketNames[market]} | WearWise`
+              : page === "home"
+                ? `WearWise | Streetwear and Fashion in ${marketNames[market]}`
+                : document.title;
+    document.title = title;
+    document.documentElement.lang = marketLocales[market];
+    const named = (name: string, value: string) => {
+      let el = document.head.querySelector<HTMLMetaElement>(
+        `meta[name="${name}"]`,
+      );
+      if (!el) {
+        el = document.createElement("meta");
+        el.name = name;
+        document.head.appendChild(el);
+      }
+      el.content = value;
+    };
+    const property = (name: string, value: string) => {
+      let el = document.head.querySelector<HTMLMetaElement>(
+        `meta[property="${name}"]`,
+      );
+      if (!el) {
+        el = document.createElement("meta");
+        el.setAttribute("property", name);
+        document.head.appendChild(el);
+      }
+      el.content = value;
+    };
+    named("description", description);
+    const shouldIndex =
+      ![
+        "admin",
+        "payment-return",
+        "cart",
+        "checkout",
+        "request",
+        "track",
+        "contact",
+      ].includes(page) &&
+      (market === "GH" || shopMarkets.has(market)) &&
+      !(page === "product" && market !== "GH") &&
+      (page !== "affiliate-product" ||
+        affiliateOffers.some(
+          (o) =>
+            o.product_id === selectedAffiliateProduct?.id &&
+            o.status === "active" &&
+            o.is_available,
+        ));
+    named("robots", shouldIndex ? "index,follow" : "noindex,follow");
+    let canonicalLink = document.head.querySelector<HTMLLinkElement>(
+      'link[rel="canonical"]',
+    );
+    if (!canonicalLink) {
+      canonicalLink = document.createElement("link");
+      canonicalLink.rel = "canonical";
+      document.head.appendChild(canonicalLink);
+    }
+    canonicalLink.href = canonical;
+    document.head
+      .querySelectorAll('link[rel="alternate"][hreflang]')
+      .forEach((link) => link.remove());
+    const isMarketListing = page === "home" || page === "shop";
+    if (isMarketListing) {
+      for (const code of shopMarkets) {
+        const slug = marketPath[code],
+          route = page === "home" ? `/${slug}/` : `/${slug}/shop`;
+        const alternate = document.createElement("link");
+        alternate.rel = "alternate";
+        alternate.hreflang = marketLocales[code];
+        alternate.href = `${window.location.origin}${route}`;
+        document.head.appendChild(alternate);
+      }
+      if (shopMarkets.size > 1) {
+        const fallback = document.createElement("link");
+        fallback.rel = "alternate";
+        fallback.hreflang = "x-default";
+        fallback.href = `${window.location.origin}/gh/`;
+        document.head.appendChild(fallback);
+      }
+    }
+    const previewImage =
+      page === "product" && selectedProduct
+        ? selectedProduct.images[activeImage] || selectedProduct.images[0]
+        : page === "affiliate-product"
+          ? selectedAffiliateProduct?.image_urls.find((image) =>
+              /^https:\/\//i.test(image),
+            ) || "/share.png"
+          : "/share.png";
+    property("og:site_name", "WearWise");
+    property("og:type", page === "product" ? "product" : "website");
+    property("og:title", title);
+    property("og:description", description);
+    property("og:url", canonical);
+    property(
+      "og:image",
+      new URL(previewImage, window.location.origin).toString(),
+    );
+    named("twitter:card", "summary_large_image");
+    named("twitter:title", title);
+    named("twitter:description", description);
+    named(
+      "twitter:image",
+      new URL(previewImage, window.location.origin).toString(),
+    );
+    const graph: Record<string, unknown>[] = [
+      {
+        "@type": "Organization",
+        "@id": `${window.location.origin}/#organization`,
+        name: "WearWise",
+        url: window.location.origin,
+        logo: `${window.location.origin}/pwa-icon-512.png`,
+        address: { "@type": "PostalAddress", addressCountry: "GH" },
+      },
+    ];
+    if (page === "home")
+      graph.push({
+        "@type": "WebSite",
+        "@id": `${window.location.origin}/#website`,
+        url: window.location.origin,
+        name: "WearWise",
+        publisher: { "@id": `${window.location.origin}/#organization` },
+      });
+    if (page === "product" && selectedProduct) {
+      graph.push({
+        "@type": "Product",
+        name: selectedProduct.name,
+        description: selectedProduct.description || description,
+        image: selectedProduct.images.filter(Boolean),
+        brand: { "@type": "Brand", name: "WearWise" },
+        sku: selectedProduct.id,
+        offers: {
+          "@type": "Offer",
+          url: canonical,
+          price: Number(selectedProduct.price).toFixed(2),
+          priceCurrency: "GHS",
+          seller: { "@id": `${window.location.origin}/#organization` },
+        },
+      });
+      graph.push({
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Home",
+            item: `${window.location.origin}/gh/`,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "Shop",
+            item: `${window.location.origin}/gh/shop`,
+          },
+          {
+            "@type": "ListItem",
+            position: 3,
+            name: selectedProduct.name,
+            item: canonical,
+          },
+        ],
+      });
+    }
+    if (page === "affiliate-product" && selectedAffiliateProduct) {
+      graph.push({
+        "@type": "Product",
+        name: selectedAffiliateProduct.name,
+        description: selectedAffiliateProduct.description || description,
+        image: selectedAffiliateProduct.image_urls.filter((url) =>
+          /^https:\/\//i.test(url),
+        ),
+        brand: selectedAffiliateProduct.brand
+          ? { "@type": "Brand", name: selectedAffiliateProduct.brand }
+          : undefined,
+        category: selectedAffiliateProduct.category,
+      });
+      graph.push({
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Home",
+            item: `${window.location.origin}/${marketPath[market]}/`,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "Shop",
+            item: `${window.location.origin}/${marketPath[market]}/shop`,
+          },
+          {
+            "@type": "ListItem",
+            position: 3,
+            name: selectedAffiliateProduct.name,
+            item: canonical,
+          },
+        ],
+      });
+    }
+    if (page === "design" && selectedDesign)
+      graph.push({
+        "@type": "VisualArtwork",
+        name: selectedDesign.name,
+        image: selectedDesign.image,
+        creator: { "@id": `${window.location.origin}/#organization` },
+        artform: "T-shirt graphic design",
+      });
+    let schema = document.getElementById("wearwise-jsonld");
+    if (!schema) {
+      schema = document.createElement("script");
+      schema.id = "wearwise-jsonld";
+      schema.setAttribute("type", "application/ld+json");
+      document.head.appendChild(schema);
+    }
+    schema.textContent = JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": graph,
+    });
+  }, [
+    page,
+    market,
+    selectedProduct,
+    selectedAffiliateProduct,
+    selectedDesign,
+    activeImage,
+    affiliateOffers,
+  ]);
 
-  useEffect(()=>{
-    if(page==="admin"||page==="payment-return")return;
-    const target=page==="product"&&selectedProduct?`/${marketPath[market]}/product/${selectedProduct.seoSlug}`:page==="design"&&selectedDesign?`/${marketPath[market]}/design/${selectedDesign.id}`:page==="request"?`/${marketPath[market]}/request/${selectedDesign?.id??"custom"}`:undefined;
-    if(target&&window.location.pathname!==target)window.history.replaceState({},"",target);
-    if(!marketFromPath(window.location.pathname)){const root=`/${marketPath[market]}`;window.history.replaceState({},"",page==="home"?`${root}/`:page==="product"&&selectedProduct?`${root}/product/${selectedProduct.seoSlug}`:`${root}/${page}`)}
-  },[market,page,selectedProduct,selectedDesign]);
+  useEffect(() => {
+    if (page === "admin" || page === "payment-return") return;
+    const target =
+      page === "product" && selectedProduct
+        ? `/${marketPath[market]}/product/${selectedProduct.seoSlug}`
+        : page === "design" && selectedDesign
+          ? `/${marketPath[market]}/design/${selectedDesign.id}`
+          : page === "request"
+            ? `/${marketPath[market]}/request/${selectedDesign?.id ?? "custom"}`
+            : undefined;
+    if (target && window.location.pathname !== target)
+      window.history.replaceState({}, "", target);
+    if (!marketFromPath(window.location.pathname)) {
+      const root = `/${marketPath[market]}`;
+      window.history.replaceState(
+        {},
+        "",
+        page === "home"
+          ? `${root}/`
+          : page === "product" && selectedProduct
+            ? `${root}/product/${selectedProduct.seoSlug}`
+            : `${root}/${page}`,
+      );
+    }
+  }, [market, page, selectedProduct, selectedDesign]);
 
   const go = (next: Page, category?: string) => {
     if (category) setInitialCategory(category);
     setPage(next);
-    const root=`/${marketPath[market]}`;
-    const targetPath=next==="admin"?"/admin":next==="payment-return"?"/payment-return":next==="home"?`${root}/`:next==="product"?`${root}/product/${selectedProduct?.seoSlug??selectedProduct?.id??""}`:next==="affiliate-product"?affiliateProductUrl(market,selectedAffiliateProduct?.slug??""):next==="design"?`${root}/design/${selectedDesign?.id??""}`:next==="request"?`${root}/request/${selectedDesign?.id??"custom"}`:`${root}/${next}`;
+    const root = `/${marketPath[market]}`;
+    const targetPath =
+      next === "admin"
+        ? "/admin"
+        : next === "payment-return"
+          ? "/payment-return"
+          : next === "home"
+            ? `${root}/`
+            : next === "product"
+              ? `${root}/product/${selectedProduct?.seoSlug ?? selectedProduct?.id ?? ""}`
+              : next === "affiliate-product"
+                ? affiliateProductUrl(
+                    market,
+                    selectedAffiliateProduct?.slug ?? "",
+                  )
+                : next === "design"
+                  ? `${root}/design/${selectedDesign?.id ?? ""}`
+                  : next === "request"
+                    ? `${root}/request/${selectedDesign?.id ?? "custom"}`
+                    : `${root}/${next}`;
     window.history.pushState({}, "", targetPath);
     setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const changeMarket=(value:MarketCode)=>{setMarket(value);try{localStorage.setItem("wearwise-market",value)}catch{}setPage("shop");setInitialCategory(null);window.history.pushState({},"",`/${marketPath[value]}/shop`);window.scrollTo({top:0,behavior:"smooth"})};
+  const changeMarket = (value: MarketCode) => {
+    setMarket(value);
+    try {
+      localStorage.setItem("wearwise-market", value);
+    } catch {}
+    setPage("shop");
+    setInitialCategory(null);
+    window.history.pushState({}, "", `/${marketPath[value]}/shop`);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const add = (
     product?: Product,
     quantity = 1,
@@ -694,7 +1150,10 @@ function App() {
     const additionalCosts = options?.additionalCosts ?? [];
     if (product) setSelectedProduct(product);
     setCartProduct(targetProduct);
-    const currentCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+    const currentCount = cartItems.reduce(
+      (sum, item) => sum + item.quantity,
+      0,
+    );
     const acceptedQuantity = Math.min(quantity, Math.max(0, 20 - currentCount));
     if (acceptedQuantity === 0) {
       setToast("Your cart is limited to 20 items");
@@ -739,7 +1198,13 @@ function App() {
 
   if (page === "admin")
     return (
-      <Suspense fallback={<div className="page-loading"><div className="spinner" /></div>}>
+      <Suspense
+        fallback={
+          <div className="page-loading">
+            <div className="spinner" />
+          </div>
+        }
+      >
         <Admin
           onExit={() => go("home")}
           onCatalogRefresh={() => setCatalogReloadKey((k) => k + 1)}
@@ -749,7 +1214,16 @@ function App() {
   if (page === "payment-return") return <PaymentReturn go={go} />;
 
   return (
-    <CatalogContext.Provider value={{ products, designs, deliveryWindow,affiliateProducts,affiliateOffers,market }}>
+    <CatalogContext.Provider
+      value={{
+        products,
+        designs,
+        deliveryWindow,
+        affiliateProducts,
+        affiliateOffers,
+        market,
+      }}
+    >
       <div className="app">
         <div className="ticker">
           <span>FREE DELIVERY TO ALL UNIVERSITIES WITHIN ACCRA</span>
@@ -831,8 +1305,13 @@ function App() {
             <section className="market-empty product-market-unavailable">
               <span className="eyebrow">AVAILABLE IN GHANA</span>
               <h1>This WearWise item is currently sold in Ghana.</h1>
-              <p>For {marketNames[market]}, browse products with a retailer offer verified for your destination.</p>
-              <button className="btn btn-dark" onClick={() => go("shop")}>Browse {marketNames[market]} picks</button>
+              <p>
+                For {marketNames[market]}, browse products with a retailer offer
+                verified for your destination.
+              </p>
+              <button className="btn btn-dark" onClick={() => go("shop")}>
+                Browse {marketNames[market]} picks
+              </button>
             </section>
           )}
           {page === "product" && selectedProduct && market === "GH" && (
@@ -856,7 +1335,14 @@ function App() {
           {page === "affiliate-product" && selectedAffiliateProduct && (
             <AffiliateProductDetail
               product={selectedAffiliateProduct}
-              offer={affiliateOffers.find(o=>o.product_id===selectedAffiliateProduct.id&&o.status==="active"&&o.is_available)??null}
+              offer={
+                affiliateOffers.find(
+                  (o) =>
+                    o.product_id === selectedAffiliateProduct.id &&
+                    o.status === "active" &&
+                    o.is_available,
+                ) ?? null
+              }
               market={market}
               go={go}
             />
@@ -897,11 +1383,7 @@ function App() {
             />
           )}
           {page === "checkout" && (
-            <Checkout
-              go={go}
-              items={cartItems}
-              discount={discount}
-            />
+            <Checkout go={go} items={cartItems} discount={discount} />
           )}
           {page === "explore" && (
             <Explore
@@ -1021,12 +1503,12 @@ function Home({
 }: {
   go: (p: Page, category?: string) => void;
   selectProduct: (p: Product) => void;
-  market:MarketCode;
-  affiliateProducts:AffiliateProduct[];
-  affiliateOffers:AffiliateOffer[];
+  market: MarketCode;
+  affiliateProducts: AffiliateProduct[];
+  affiliateOffers: AffiliateOffer[];
 }) {
   const { products } = useCatalog();
-  const ownedProducts=market==="GH"?products:[];
+  const ownedProducts = market === "GH" ? products : [];
   const categories = Array.from(
     new Set(ownedProducts.map((product) => product.category)),
   );
@@ -1101,7 +1583,35 @@ function Home({
         </div>
       </section>
 
-      {affiliateProducts.some(p=>affiliateOffers.some(o=>o.product_id===p.id&&o.is_available))&&<section className="section products-section"><SectionHead eyebrow="CURATED FROM TRUSTED RETAILERS" title="More to explore." action="View all" onAction={()=>go("shop")}/><div className="product-row">{affiliateProducts.map(p=>{const offer=affiliateOffers.find(o=>o.product_id===p.id&&o.is_available);return offer?<AffiliateCard key={p.id} product={p} offer={offer} market={market}/>:null}).slice(0,4)}</div></section>}
+      {affiliateProducts.some((p) =>
+        affiliateOffers.some((o) => o.product_id === p.id && o.is_available),
+      ) && (
+        <section className="section products-section">
+          <SectionHead
+            eyebrow="CURATED FROM TRUSTED RETAILERS"
+            title="More to explore."
+            action="View all"
+            onAction={() => go("shop")}
+          />
+          <div className="product-row">
+            {affiliateProducts
+              .map((p) => {
+                const offer = affiliateOffers.find(
+                  (o) => o.product_id === p.id && o.is_available,
+                );
+                return offer ? (
+                  <AffiliateCard
+                    key={p.id}
+                    product={p}
+                    offer={offer}
+                    market={market}
+                  />
+                ) : null;
+              })
+              .slice(0, 4)}
+          </div>
+        </section>
+      )}
 
       <section className="manifesto">
         <span>DESIGNED IN GHANA</span>
@@ -1138,7 +1648,7 @@ function ProductCard({
       product.images.length > 1
         ? product.images[Math.floor(Math.random() * product.images.length)]
         : product.images[0],
-    [product.images]
+    [product.images],
   );
   const handleAdd = () => {
     add?.();
@@ -1160,7 +1670,9 @@ function ProductCard({
       </button>
       {add && (
         <Button onClick={handleAdd} variant={isAdded ? "outline" : "primary"}>
-          {isAdded ? "Added to cart ✓" : (
+          {isAdded ? (
+            "Added to cart ✓"
+          ) : (
             <>
               Add to cart <Icon name="plus" />
             </>
@@ -1182,16 +1694,23 @@ function Shop({
   selectProduct: (p: Product) => void;
   add: (product: Product) => void;
   initialCategory?: string | null;
-  market:MarketCode;
-  affiliateProducts:AffiliateProduct[];
-  affiliateOffers:AffiliateOffer[];
+  market: MarketCode;
+  affiliateProducts: AffiliateProduct[];
+  affiliateOffers: AffiliateOffer[];
 }) {
   const { products } = useCatalog();
-  const ownedProducts=market==="GH"?products:[];
-  const marketAffiliates=affiliateProducts.flatMap(p=>{const offer=affiliateOffers.find(o=>o.product_id===p.id&&o.is_available);return offer?[{product:p,offer}]:[]});
+  const ownedProducts = market === "GH" ? products : [];
+  const marketAffiliates = affiliateProducts.flatMap((p) => {
+    const offer = affiliateOffers.find(
+      (o) => o.product_id === p.id && o.is_available,
+    );
+    return offer ? [{ product: p, offer }] : [];
+  });
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState(initialCategory ?? "All items");
-  useEffect(()=>{setCategory(initialCategory??"All items")},[initialCategory,market]);
+  useEffect(() => {
+    setCategory(initialCategory ?? "All items");
+  }, [initialCategory, market]);
   const [sort, setSort] = useState<"random" | "price-low" | "price-high">(
     "random",
   );
@@ -1213,7 +1732,12 @@ function Shop({
   const [shuffled, setShuffled] = useState<Product[]>([]);
   const categories = [
     "All items",
-    ...Array.from(new Set([...ownedProducts.map((p) => p.category),...marketAffiliates.map(x=>x.product.category)])),
+    ...Array.from(
+      new Set([
+        ...ownedProducts.map((p) => p.category),
+        ...marketAffiliates.map((x) => x.product.category),
+      ]),
+    ),
   ];
 
   // Shuffle products whenever the catalogue (re)loads — refresh / new open
@@ -1227,7 +1751,8 @@ function Shop({
     setShuffled(copy);
   }, [products]);
 
-  const source = market==="GH"?(shuffled.length > 0 ? shuffled : ownedProducts):[];
+  const source =
+    market === "GH" ? (shuffled.length > 0 ? shuffled : ownedProducts) : [];
 
   const filtered = source
     .filter(
@@ -1242,7 +1767,13 @@ function Shop({
       return 0;
     });
 
-  const filteredAffiliates=marketAffiliates.filter(({product})=>(category==="All items"||product.category===category)&&(product.name.toLowerCase().includes(query.toLowerCase())||product.category.toLowerCase().includes(query.toLowerCase())||product.brand.toLowerCase().includes(query.toLowerCase())));
+  const filteredAffiliates = marketAffiliates.filter(
+    ({ product }) =>
+      (category === "All items" || product.category === category) &&
+      (product.name.toLowerCase().includes(query.toLowerCase()) ||
+        product.category.toLowerCase().includes(query.toLowerCase()) ||
+        product.brand.toLowerCase().includes(query.toLowerCase())),
+  );
   return (
     <div className="page shop-page">
       {/*<div className="page-title">
@@ -1276,7 +1807,10 @@ function Shop({
           </Filter>
         </aside>
         <section className="shop-results">
-          <div className="market-shop-heading"><span className="eyebrow">WEARWISE SHOP</span><p>WearWise products and curated international picks.</p></div>
+          <div className="market-shop-heading">
+            <span className="eyebrow">WEARWISE SHOP</span>
+            <p>WearWise products and curated international picks.</p>
+          </div>
           {/* <div className="result-bar">
             <div className="featured-product">Featured Product</div>
             <button
@@ -1327,34 +1861,179 @@ function Shop({
                 add={() => add(p)}
               />
             ))}
-            {filtered.length === 0 && (
-              market==="GH"&&filteredAffiliates.length===0?<p>No available products match this search.</p>:null
-            )}
-            {filteredAffiliates.map(({product,offer})=><AffiliateCard key={`${product.id}-${offer.id}`} product={product} offer={offer} market={market}/>) }
+            {filtered.length === 0 &&
+              (market === "GH" && filteredAffiliates.length === 0 ? (
+                <p>No available products match this search.</p>
+              ) : null)}
+            {filteredAffiliates.map(({ product, offer }) => (
+              <AffiliateCard
+                key={`${product.id}-${offer.id}`}
+                product={product}
+                offer={offer}
+                market={market}
+              />
+            ))}
           </div>
-          {market!=="GH"&&filteredAffiliates.length===0&&<div className="market-empty"><h2>No affiliate picks available yet.</h2><p>Import or publish an affiliate product to show it here.</p></div>}
+          {market !== "GH" && filteredAffiliates.length === 0 && (
+            <div className="market-empty">
+              <h2>No affiliate picks available yet.</h2>
+              <p>Import or publish an affiliate product to show it here.</p>
+            </div>
+          )}
         </section>
       </div>
     </div>
   );
 }
 
-function AffiliateCard({product,offer,market}:{product:AffiliateProduct;offer:AffiliateOffer;market:MarketCode}){
-  const image=product.image_urls.find(url=>{try{return new URL(url).protocol==="https:"}catch{return false}});
-  const price=offer.price==null?"View current price":new Intl.NumberFormat(marketLocales[market],{style:"currency",currency:offer.currency_code}).format(Number(offer.price));
-  return <article className="product-card affiliate-card"><a className="product-image" href={affiliateProductUrl(market,product.slug)} aria-label={`View ${product.name} affiliate details`}>{image?<img src={image} alt={`${product.brand?`${product.brand} `:""}${product.name}`} loading="lazy" decoding="async"/>:<span className="affiliate-no-image">{product.brand||product.name}</span>}<span className="affiliate-label">From retailer</span></a><a className="product-info" href={affiliateProductUrl(market,product.slug)}><span>{product.brand||product.category}</span><h3>{product.name}</h3><strong>{price}</strong><small>Sold by {offer.retailer_name}</small></a><a className="btn btn-outline" href={affiliateProductUrl(market,product.slug)}>View details <Icon name="arrow"/></a></article>
+function AffiliateCard({
+  product,
+  offer,
+  market,
+}: {
+  product: AffiliateProduct;
+  offer: AffiliateOffer;
+  market: MarketCode;
+}) {
+  const image = product.image_urls.find((url) => {
+    try {
+      return new URL(url).protocol === "https:";
+    } catch {
+      return false;
+    }
+  });
+  const price =
+    offer.price == null
+      ? "View current price"
+      : new Intl.NumberFormat(marketLocales[market], {
+          style: "currency",
+          currency: offer.currency_code,
+        }).format(Number(offer.price));
+  return (
+    <article className="product-card affiliate-card">
+      <a
+        className="product-image"
+        href={affiliateProductUrl(market, product.slug)}
+        aria-label={`View ${product.name} affiliate details`}
+      >
+        {image ? (
+          <img
+            src={image}
+            alt={`${product.brand ? `${product.brand} ` : ""}${product.name}`}
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <span className="affiliate-no-image">
+            {product.brand || product.name}
+          </span>
+        )}
+        <span className="affiliate-label">From retailer</span>
+      </a>
+      <a
+        className="product-info"
+        href={affiliateProductUrl(market, product.slug)}
+      >
+        <span>{product.brand || product.category}</span>
+        <h3>{product.name}</h3>
+        <strong>{price}</strong>
+        <small>Sold by {offer.retailer_name}</small>
+      </a>
+      <a
+        className="btn btn-outline"
+        href={affiliateProductUrl(market, product.slug)}
+      >
+        View details <Icon name="arrow" />
+      </a>
+    </article>
+  );
 }
 
-function AffiliateProductDetail({product,offer,market,go}:{product:AffiliateProduct;offer:AffiliateOffer|null;market:MarketCode;go:(page:Page,category?:string)=>void}){
-  const image=product.image_urls.find(url=>{try{return new URL(url).protocol==="https:"}catch{return false}});
-  const price=offer?.price==null?null:new Intl.NumberFormat(marketLocales[market],{style:"currency",currency:offer.currency_code}).format(Number(offer.price));
-  return <article className="affiliate-detail">
-    <button className="text-button" onClick={()=>go("shop")}>← Back to {marketNames[market]} shop</button>
-    <div className="affiliate-detail-layout">
-      <div className="affiliate-detail-image">{image?<img src={image} alt={`${product.brand?`${product.brand} `:""}${product.name}`} fetchPriority="high"/>:<span>{product.brand||product.name}</span>}</div>
-      <div className="affiliate-detail-copy"><span className="eyebrow">CURATED FOR {marketNames[market].toUpperCase()}</span><h1>{product.name}</h1>{product.brand&&<p className="affiliate-brand">{product.brand}</p>}<p>{product.description||"A fashion recommendation curated by WearWise."}</p>{offer?<><p className="affiliate-seller">Sold by <strong>{offer.retailer_name}</strong></p>{price&&<strong className="affiliate-price">{price}</strong>}<a className="btn btn-dark affiliate-outbound" href={`/go/${encodeURIComponent(offer.id)}?country=${market}`} target="_blank" rel="sponsored noreferrer">Shop at {offer.retailer_name} <Icon name="arrow"/></a><p className="affiliate-disclosure">Affiliate disclosure: WearWise may earn a commission if you buy through this link. The retailer handles checkout, payment, delivery, returns and current stock.</p></>:<div className="market-empty"><h2>Not currently verified here</h2><p>We do not have a recently verified retailer offer for {marketNames[market]}.</p></div>}</div>
-    </div>
-  </article>;
+function AffiliateProductDetail({
+  product,
+  offer,
+  market,
+  go,
+}: {
+  product: AffiliateProduct;
+  offer: AffiliateOffer | null;
+  market: MarketCode;
+  go: (page: Page, category?: string) => void;
+}) {
+  const image = product.image_urls.find((url) => {
+    try {
+      return new URL(url).protocol === "https:";
+    } catch {
+      return false;
+    }
+  });
+  const price =
+    offer?.price == null
+      ? null
+      : new Intl.NumberFormat(marketLocales[market], {
+          style: "currency",
+          currency: offer.currency_code,
+        }).format(Number(offer.price));
+  return (
+    <article className="affiliate-detail">
+      <button className="text-button" onClick={() => go("shop")}>
+        ← Back to {marketNames[market]} shop
+      </button>
+      <div className="affiliate-detail-layout">
+        <div className="affiliate-detail-image">
+          {image ? (
+            <img
+              src={image}
+              alt={`${product.brand ? `${product.brand} ` : ""}${product.name}`}
+              fetchPriority="high"
+            />
+          ) : (
+            <span>{product.brand || product.name}</span>
+          )}
+        </div>
+        <div className="affiliate-detail-copy">
+          <span className="eyebrow">
+            CURATED FOR {marketNames[market].toUpperCase()}
+          </span>
+          <h1>{product.name}</h1>
+          {product.brand && <p className="affiliate-brand">{product.brand}</p>}
+          <p>
+            {product.description ||
+              "A fashion recommendation curated by WearWise."}
+          </p>
+          {offer ? (
+            <>
+              <p className="affiliate-seller">
+                Sold by <strong>{offer.retailer_name}</strong>
+              </p>
+              {price && <strong className="affiliate-price">{price}</strong>}
+              <a
+                className="btn btn-dark affiliate-outbound"
+                href={`/go/${encodeURIComponent(offer.id)}?country=${market}`}
+                target="_blank"
+                rel="sponsored noreferrer"
+              >
+                Shop at {offer.retailer_name} <Icon name="arrow" />
+              </a>
+              <p className="affiliate-disclosure">
+                Affiliate disclosure: WearWise may earn a commission if you buy
+                through this link. The retailer handles checkout, payment,
+                delivery, returns and current stock.
+              </p>
+            </>
+          ) : (
+            <div className="market-empty">
+              <h2>Not currently verified here</h2>
+              <p>
+                We do not have a recently verified retailer offer for{" "}
+                {marketNames[market]}.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </article>
+  );
 }
 
 function Filter({
@@ -1412,8 +2091,7 @@ function ProductDetail({
           )
         : [];
     const rest = others.filter(
-      (x) =>
-        x.category !== viewedCategory && x.category !== cartCategory,
+      (x) => x.category !== viewedCategory && x.category !== cartCategory,
     );
     return [...sameAsViewed, ...sameAsCart, ...rest].slice(0, 4);
   }, [product, cartProduct, products]);
@@ -1442,7 +2120,8 @@ function ProductDetail({
               const image = await response.blob();
               const extension = image.type.split("/")[1] || "jpeg";
               const filename =
-                product.name.replace(/[^a-z0-9._-]+/gi, "_") || "wearwise-product";
+                product.name.replace(/[^a-z0-9._-]+/gi, "_") ||
+                "wearwise-product";
               const file = new File([image], `${filename}.${extension}`, {
                 type: image.type || "image/jpeg",
               });
@@ -1462,7 +2141,8 @@ function ProductDetail({
         }
         await navigator.share({ title: product.name, text, url });
       } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return;
+        if (error instanceof DOMException && error.name === "AbortError")
+          return;
         setShareOptionsOpen(true);
       }
       return;
@@ -1555,7 +2235,9 @@ function ProductDetail({
     if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 40) {
       if (diffX > 0) {
         // Swiped right → previous image
-        setActiveImage((i) => (i - 1 + product.images.length) % product.images.length);
+        setActiveImage(
+          (i) => (i - 1 + product.images.length) % product.images.length,
+        );
       } else {
         // Swiped left → next image
         setActiveImage((i) => (i + 1) % product.images.length);
@@ -1591,7 +2273,11 @@ function ProductDetail({
         >
           <button
             className="gallery-nav prev"
-            onClick={() => setActiveImage((i) => (i - 1 + product.images.length) % product.images.length)}
+            onClick={() =>
+              setActiveImage(
+                (i) => (i - 1 + product.images.length) % product.images.length,
+              )
+            }
             aria-label="Previous image"
           >
             <Icon name="arrow" />
@@ -1601,7 +2287,9 @@ function ProductDetail({
           </div>
           <button
             className="gallery-nav next"
-            onClick={() => setActiveImage((i) => (i + 1) % product.images.length)}
+            onClick={() =>
+              setActiveImage((i) => (i + 1) % product.images.length)
+            }
             aria-label="Next image"
           >
             <Icon name="arrow" />
@@ -1627,13 +2315,13 @@ function ProductDetail({
                 {[...new Set(product.colorOptions)].map((x) => {
                   const idx = product.colorOptions.indexOf(x);
                   return (
-                  <button
-                    className={color === x ? "selected" : ""}
-                    key={x}
-                    onClick={() => handleColorSelect(x, idx)}
-                  >
-                    {x}
-                  </button>
+                    <button
+                      className={color === x ? "selected" : ""}
+                      key={x}
+                      onClick={() => handleColorSelect(x, idx)}
+                    >
+                      {x}
+                    </button>
                   );
                 })}
               </div>
@@ -1676,7 +2364,8 @@ function ProductDetail({
                           }
                         />
                         <span>
-                          {option.name} <strong>+ GHS {option.price.toLocaleString()}</strong>
+                          {option.name}{" "}
+                          <strong>+ GHS {option.price.toLocaleString()}</strong>
                         </span>
                       </label>
                       {selected && option.details_prompt && (
@@ -1721,12 +2410,19 @@ function ProductDetail({
                 <Icon name="plus" />
               </button>
             </div>
-            <Button onClick={handleAdd} variant={isAdded ? "outline" : "primary"}>
+            <Button
+              onClick={handleAdd}
+              variant={isAdded ? "outline" : "primary"}
+            >
               {isAdded ? "Added to cart ✓" : "Add to cart"}
             </Button>
           </div>
           <div className="action-row">
-            <button type="button" className="whatsapp-btn" onClick={handleWhatsApp}>
+            <button
+              type="button"
+              className="whatsapp-btn"
+              onClick={handleWhatsApp}
+            >
               <Icon name="whatsapp" /> WhatsApp enquiry
             </button>
             <button
@@ -1752,7 +2448,8 @@ function ProductDetail({
         <div
           className="share-dialog-backdrop"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setShareOptionsOpen(false);
+            if (event.target === event.currentTarget)
+              setShareOptionsOpen(false);
           }}
         >
           <section
@@ -1771,7 +2468,10 @@ function ProductDetail({
             </button>
             <span className="eyebrow">PASS IT ON</span>
             <h2 id="share-dialog-title">Share this piece.</h2>
-            <p>{product.name} · GHS {getProductPrice(product, size, color).toLocaleString()}</p>
+            <p>
+              {product.name} · GHS{" "}
+              {getProductPrice(product, size, color).toLocaleString()}
+            </p>
             <div className="share-targets">
               {shareTargets.map((target) => (
                 <a
@@ -1899,14 +2599,13 @@ function Cart({
         <div className="cart-list">
           {items.map((item) => (
             <div className="cart-item" key={item.id}>
-              <img
-                src={item.product.images[0] || ""}
-                alt={item.product.name}
-              />
+              <img src={item.product.images[0] || ""} alt={item.product.name} />
               <div className="cart-item-copy">
                 <span>{item.product.category}</span>
                 <h3>{item.product.name}</h3>
-                <p>Size {item.size || "—"} · Colour {item.color || "—"}</p>
+                <p>
+                  Size {item.size || "—"} · Colour {item.color || "—"}
+                </p>
                 {item.additionalCosts.map((option) => (
                   <p key={option.id}>
                     {option.name}
@@ -1923,9 +2622,7 @@ function Cart({
                     <Icon name="minus" />
                   </button>
                   <span>{item.quantity}</span>
-                  <button
-                    onClick={() => setCount(item.id, item.quantity + 1)}
-                  >
+                  <button onClick={() => setCount(item.id, item.quantity + 1)}>
                     <Icon name="plus" />
                   </button>
                 </div>
@@ -1935,8 +2632,7 @@ function Cart({
                 {(
                   (getProductPrice(item.product, item.size, item.color) +
                     item.additionalCosts.reduce(
-                      (additionalSum, option) =>
-                        additionalSum + option.price,
+                      (additionalSum, option) => additionalSum + option.price,
                       0,
                     )) *
                   item.quantity
@@ -2394,8 +3090,7 @@ function Checkout({
               <strong>GHS {total.toFixed(2)}</strong>
             </div>
             <p>
-              Deliver to {name} · {chosenArea || "handoff"} ·{" "}
-              {"Campus handoff"}
+              Deliver to {name} · {chosenArea || "handoff"} · {"Campus handoff"}
             </p>
             {error && (
               <p className="checkout-error" role="alert">

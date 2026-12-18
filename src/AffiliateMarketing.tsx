@@ -647,11 +647,9 @@ export default function AffiliateMarketing() {
     };
     const result = id
       ? await supabase.from("affiliate_offers").update(values).eq("id", id)
-      : await supabase
-          .from("affiliate_offers")
-          .upsert(values, {
-            onConflict: "product_id,country_code,retailer_name",
-          });
+      : await supabase.from("affiliate_offers").upsert(values, {
+          onConflict: "product_id,country_code,retailer_name",
+        });
     if (result.error) {
       fail(result.error.message);
       setBusy(false);
@@ -1051,17 +1049,15 @@ export default function AffiliateMarketing() {
     setBusy(true);
     const form = new FormData(event.currentTarget),
       currency = String(form.get("currency_code")) as Currency;
-    const result = await supabase
-      .from("affiliate_payouts")
-      .insert({
-        programme_id: String(form.get("programme_id")),
-        payout_reference: String(form.get("payout_reference") ?? "").trim(),
-        payout_date: String(form.get("payout_date")),
-        amount: Number(form.get("amount")),
-        currency_code: currency,
-        source: String(form.get("source") ?? "manual"),
-        notes: String(form.get("notes") ?? "").trim(),
-      });
+    const result = await supabase.from("affiliate_payouts").insert({
+      programme_id: String(form.get("programme_id")),
+      payout_reference: String(form.get("payout_reference") ?? "").trim(),
+      payout_date: String(form.get("payout_date")),
+      amount: Number(form.get("amount")),
+      currency_code: currency,
+      source: String(form.get("source") ?? "manual"),
+      notes: String(form.get("notes") ?? "").trim(),
+    });
     if (result.error) fail(result.error.message);
     else {
       say("Payout recorded separately from reported commission.");
@@ -1080,22 +1076,20 @@ export default function AffiliateMarketing() {
       setBusy(false);
       return;
     }
-    const result = await supabase
-      .from("affiliate_network_reports")
-      .upsert(
-        {
-          offer_id: offer.id,
-          report_date: String(form.get("report_date")),
-          source: String(form.get("source") ?? "").trim() || "manual",
-          reported_clicks: Number(form.get("reported_clicks") ?? 0),
-          conversions: Number(form.get("conversions") ?? 0),
-          commission_amount: Number(form.get("commission_amount") ?? 0),
-          commission_currency: offer.currency_code,
-          notes: String(form.get("notes") ?? "").trim(),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "offer_id,report_date,source" },
-      );
+    const result = await supabase.from("affiliate_network_reports").upsert(
+      {
+        offer_id: offer.id,
+        report_date: String(form.get("report_date")),
+        source: String(form.get("source") ?? "").trim() || "manual",
+        reported_clicks: Number(form.get("reported_clicks") ?? 0),
+        conversions: Number(form.get("conversions") ?? 0),
+        commission_amount: Number(form.get("commission_amount") ?? 0),
+        commission_currency: offer.currency_code,
+        notes: String(form.get("notes") ?? "").trim(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "offer_id,report_date,source" },
+    );
     if (result.error) fail(result.error.message);
     else {
       say("Daily network totals saved as a separate report summary.");
