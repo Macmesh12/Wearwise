@@ -9,8 +9,7 @@ export default async function handler(request: IncomingMessage, response: Server
   }
   const requestUrl = new URL(request.url ?? "/", "https://wearwise.invalid");
   const offer = requestUrl.searchParams.get("id") ?? "";
-  const country = requestUrl.searchParams.get("country") ?? "";
-  if (!/^[0-9a-f-]{36}$/i.test(offer) || !["GH", "GB", "US", "CA"].includes(country)) {
+  if (!/^[0-9a-f-]{36}$/i.test(offer)) {
     response.statusCode = 400;
     response.end("This affiliate link is invalid.");
     return;
@@ -25,7 +24,6 @@ export default async function handler(request: IncomingMessage, response: Server
   try {
     const edgeUrl = new URL("/functions/v1/affiliate-redirect", supabaseUrl);
     edgeUrl.searchParams.set("offer", offer);
-    edgeUrl.searchParams.set("country", country);
     const result = await fetch(edgeUrl, {
       method: "GET",
       redirect: "manual",

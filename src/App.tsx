@@ -999,7 +999,7 @@ function App() {
         offers: affiliateOffer
           ? {
               "@type": "Offer",
-              url: `${window.location.origin}/go/${encodeURIComponent(affiliateOffer.id)}?country=${affiliateOffer.country_code}`,
+              url: `${window.location.origin}/go/${encodeURIComponent(affiliateOffer.id)}`,
               price:
                 affiliateOffer.price == null
                   ? undefined
@@ -1327,7 +1327,6 @@ function App() {
                     o.is_available,
                 ) ?? null
               }
-              market={market}
               go={go}
             />
           )}
@@ -1892,7 +1891,7 @@ function AffiliateCard({
   const price =
     offer.price == null
       ? "View current price"
-      : new Intl.NumberFormat(marketLocales[market], {
+      : new Intl.NumberFormat("en", {
           style: "currency",
           currency: offer.currency_code,
         }).format(Number(offer.price));
@@ -1939,12 +1938,10 @@ function AffiliateCard({
 function AffiliateProductDetail({
   product,
   offer,
-  market,
   go,
 }: {
   product: AffiliateProduct;
   offer: AffiliateOffer | null;
-  market: MarketCode;
   go: (page: Page, category?: string) => void;
 }) {
   const image = product.image_urls.find((url) => {
@@ -1957,14 +1954,15 @@ function AffiliateProductDetail({
   const price =
     offer?.price == null
       ? null
-      : new Intl.NumberFormat(marketLocales[market], {
+      : new Intl.NumberFormat("en", {
           style: "currency",
           currency: offer.currency_code,
         }).format(Number(offer.price));
+
   return (
     <article className="affiliate-detail">
       <button className="text-button" onClick={() => go("shop")}>
-        ← Back to {marketNames[market]} shop
+        ← Back to shop
       </button>
       <div className="affiliate-detail-layout">
         <div className="affiliate-detail-image">
@@ -1979,9 +1977,7 @@ function AffiliateProductDetail({
           )}
         </div>
         <div className="affiliate-detail-copy">
-          <span className="eyebrow">
-            CURATED FOR {marketNames[market].toUpperCase()}
-          </span>
+          <span className="eyebrow">CURATED BY WEARWISE</span>
           <h1>{product.name}</h1>
           {product.brand && <p className="affiliate-brand">{product.brand}</p>}
           <p>
@@ -1996,7 +1992,7 @@ function AffiliateProductDetail({
               {price && <strong className="affiliate-price">{price}</strong>}
               <a
                 className="btn btn-dark affiliate-outbound"
-                href={`/go/${encodeURIComponent(offer.id)}?country=${market}`}
+                href={`/go/${encodeURIComponent(offer.id)}`}
                 target="_blank"
                 rel="sponsored noreferrer"
               >
@@ -2010,11 +2006,8 @@ function AffiliateProductDetail({
             </>
           ) : (
             <div className="market-empty">
-              <h2>Not currently verified here</h2>
-              <p>
-                We do not have a recently verified retailer offer for{" "}
-                {marketNames[market]}.
-              </p>
+              <h2>Retailer offer unavailable</h2>
+              <p>We do not have a current retailer offer for this product.</p>
             </div>
           )}
         </div>

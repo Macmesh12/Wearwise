@@ -246,7 +246,6 @@ export default function AffiliateMarketing() {
     [search, setSearch] = useState(""),
     [programmeFilter, setProgrammeFilter] = useState("all"),
     [statusFilter, setStatusFilter] = useState("all"),
-    [countryFilter, setCountryFilter] = useState("all"),
     [categoryFilter, setCategoryFilter] = useState("all"),
     [retailerFilter, setRetailerFilter] = useState("all");
   const [networkDialog, setNetworkDialog] = useState<Network | false | null>(
@@ -284,7 +283,6 @@ export default function AffiliateMarketing() {
     [selectedRun, setSelectedRun] = useState("");
   const [reportProgramme, setReportProgramme] = useState("all"),
     [reportNetwork, setReportNetwork] = useState("all"),
-    [reportCountry, setReportCountry] = useState("all"),
     [reportFrom, setReportFrom] = useState(""),
     [reportTo, setReportTo] = useState("");
 
@@ -450,8 +448,6 @@ export default function AffiliateMarketing() {
     return (
       (programmeFilter === "all" || row.programme_id === programmeFilter) &&
       (statusFilter === "all" || row.status === statusFilter) &&
-      (countryFilter === "all" ||
-        productOffers.some((offer) => offer.country_code === countryFilter)) &&
       (categoryFilter === "all" || row.category === categoryFilter) &&
       (retailerFilter === "all" ||
         productOffers.some(
@@ -479,7 +475,6 @@ export default function AffiliateMarketing() {
     return (
       (reportProgramme === "all" || row.programme_id === reportProgramme) &&
       (reportNetwork === "all" || program?.network_id === reportNetwork) &&
-      (reportCountry === "all" || row.country_code === reportCountry) &&
       (!reportFrom || transactionDate >= reportFrom) &&
       (!reportTo || transactionDate <= reportTo)
     );
@@ -1624,17 +1619,6 @@ export default function AffiliateMarketing() {
                   </option>
                 ))}
               </select>
-              <select
-                value={countryFilter}
-                onChange={(event) => setCountryFilter(event.target.value)}
-              >
-                <option value="all">All countries</option>
-                {markets.map((market) => (
-                  <option key={market.code} value={market.code}>
-                    {market.name}
-                  </option>
-                ))}
-              </select>
             </div>
             <button
               className="a-button dark"
@@ -2306,17 +2290,6 @@ export default function AffiliateMarketing() {
                 {programmes.map((row) => (
                   <option key={row.id} value={row.id}>
                     {row.advertiser_name}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={reportCountry}
-                onChange={(event) => setReportCountry(event.target.value)}
-              >
-                <option value="all">All countries</option>
-                {markets.map((row) => (
-                  <option key={row.code} value={row.code}>
-                    {row.name}
                   </option>
                 ))}
               </select>

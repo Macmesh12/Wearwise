@@ -8,11 +8,11 @@
       "destination": "/api/affiliate-redirect?id=:id"
     },
     {
-      "source": "/sitemap.xml",
+      "destination": "/api/affiliate-share-global?slug=:slug"
       "destination": "/api/sitemap.xml"
     },
     {
-      "source": "/affiliate/:slug",
+      "destination": "/api/affiliate-share-global?slug=:slug"
       "destination": "/api/affiliate-share?slug=:slug"
     },
     {
