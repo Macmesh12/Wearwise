@@ -193,8 +193,8 @@ const pageFromPath = (path: string): Page => {
   if (route === "contact") return "contact";
   return "home";
 };
-const affiliateProductUrl = (market: MarketCode, slug: string) =>
-  `/${marketPath[market]}/affiliate/${encodeURIComponent(slug)}`;
+const affiliateProductUrl = (_market: MarketCode, slug: string) =>
+  `/affiliate/${encodeURIComponent(slug)}`;
 
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
@@ -785,42 +785,28 @@ function App() {
   useEffect(() => {
     const routePath =
       page === "product" && selectedProduct
-        ? `/${marketPath[market]}/product/${encodeURIComponent(selectedProduct.seoSlug || selectedProduct.id)}`
+        ? `/product/${encodeURIComponent(selectedProduct.seoSlug || selectedProduct.id)}`
         : page === "affiliate-product" && selectedAffiliateProduct
           ? affiliateProductUrl(market, selectedAffiliateProduct.slug)
           : page === "design" && selectedDesign
             ? `/${marketPath[market]}/design/${encodeURIComponent(selectedDesign.id)}`
             : page === "request"
-              ? `/${marketPath[market]}/request/${encodeURIComponent(selectedDesign?.id ?? "custom")}`
+              ? `/request/${encodeURIComponent(selectedDesign?.id ?? "custom")}`
               : page === "home"
-                ? `/${marketPath[market]}/`
+                ? "/"
                 : page === "admin"
                   ? "/admin"
                   : page === "payment-return"
                     ? "/payment-return"
-                    : `/${marketPath[market]}/${page}`;
+                    : page === "shop"
+                      ? "/shop"
+                      : `/${page}`;
     const canonical = `${window.location.origin}${routePath}`;
-    const shopMarkets = new Set<MarketCode>([
-      "GH",
-      ...affiliateOffers
-        .filter(
-          (o) =>
-            o.status === "active" &&
-            o.is_available &&
-            o.last_verified_at &&
-            Date.now() - new Date(o.last_verified_at).getTime() < 90 * 86400000,
-        )
-        .map((o) => o.country_code),
-    ]);
     const descriptions: Partial<Record<Page, string>> = {
       home:
-        market === "GH"
-          ? "Explore WearWise streetwear and original T-shirt designs from Accra, Ghana."
-          : `Discover WearWise's verified affiliate fashion picks for ${marketNames[market]}. Retailer availability is checked before products are listed.`,
+        "Discover WearWise fashion, T-shirts, sneakers, streetwear and curated affiliate products from retailers worldwide.",
       shop:
-        market === "GH"
-          ? "Shop WearWise clothing in Ghana, with sizes, colours, secure Paystack checkout and local delivery."
-          : `Shop verified fashion recommendations available to customers in ${marketNames[market]}. Retailer checkout, delivery and returns are handled by the retailer.`,
+        "Shop WearWise clothing and curated fashion, T-shirts, sneakers and affiliate products worldwide. Retailer checkout and delivery are handled by the retailer.",
       explore:
         "Browse original WearWise T-shirt designs created in Ghana and request a custom print.",
       track:
@@ -830,11 +816,11 @@ function App() {
       page === "product" && selectedProduct
         ? `${selectedProduct.description || "WearWise clothing designed in Ghana."} GHS ${selectedProduct.price.toLocaleString()}.`
         : page === "affiliate-product" && selectedAffiliateProduct
-          ? `${selectedAffiliateProduct.description || "A fashion recommendation curated by WearWise."} See current country availability and retailer details.`
+          ? `${selectedAffiliateProduct.description || "A fashion recommendation curated by WearWise."} View retailer details and buy through the retailer.`
           : page === "design" && selectedDesign
             ? `Explore ${selectedDesign.name}, an original WearWise design available for custom T-shirt requests.`
             : (descriptions[page] ??
-              "WearWise is a Ghanaian streetwear brand with original designs and curated fashion recommendations.");
+              "WearWise is a global fashion discovery store for streetwear, T-shirts, sneakers and curated affiliate products.");
     const title =
       page === "product" && selectedProduct
         ? `${selectedProduct.name} | WearWise`
@@ -843,9 +829,9 @@ function App() {
           : page === "design" && selectedDesign
             ? `${selectedDesign.name} | WearWise`
             : page === "shop"
-              ? `Shop in ${marketNames[market]} | WearWise`
+              ? "Shop Fashion, T-Shirts, Sneakers & Affiliate Products | WearWise"
               : page === "home"
-                ? `WearWise | Streetwear and Fashion in ${marketNames[market]}`
+                ? "WearWise | Fashion, T-Shirts, Sneakers & Streetwear"
                 : document.title;
     document.title = title;
     document.documentElement.lang = marketLocales[market];
@@ -882,8 +868,7 @@ function App() {
         "track",
         "contact",
       ].includes(page) &&
-      (market === "GH" || shopMarkets.has(market)) &&
-      !(page === "product" && market !== "GH") &&
+
       (page !== "affiliate-product" ||
         affiliateOffers.some(
           (o) =>
@@ -904,25 +889,11 @@ function App() {
     document.head
       .querySelectorAll('link[rel="alternate"][hreflang]')
       .forEach((link) => link.remove());
-    const isMarketListing = page === "home" || page === "shop";
-    if (isMarketListing) {
-      for (const code of shopMarkets) {
-        const slug = marketPath[code],
-          route = page === "home" ? `/${slug}/` : `/${slug}/shop`;
-        const alternate = document.createElement("link");
-        alternate.rel = "alternate";
-        alternate.hreflang = marketLocales[code];
-        alternate.href = `${window.location.origin}${route}`;
-        document.head.appendChild(alternate);
-      }
-      if (shopMarkets.size > 1) {
-        const fallback = document.createElement("link");
-        fallback.rel = "alternate";
-        fallback.hreflang = "x-default";
-        fallback.href = `${window.location.origin}/gh/`;
-        document.head.appendChild(fallback);
-      }
-    }
+    const xDefault = document.createElement("link");
+    xDefault.rel = "alternate";
+    xDefault.hreflang = "x-default";
+    xDefault.href = `${window.location.origin}/shop`;
+    document.head.appendChild(xDefault);
     const previewImage =
       page === "product" && selectedProduct
         ? selectedProduct.images[activeImage] || selectedProduct.images[0]
@@ -1097,6 +1068,16 @@ function App() {
     }
   }, [market, page, selectedProduct, selectedDesign]);
 
+  const selectOwnedProduct = (product: Product) => {
+    setSelectedProduct(product);
+    setSelectedAffiliateProduct(null);
+    setActiveImage(0);
+    setPage("product");
+    const targetPath = `/product/${encodeURIComponent(product.seoSlug || product.id)}`;
+    window.history.pushState({}, "", targetPath);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const go = (next: Page, category?: string) => {
     if (category) setInitialCategory(category);
     setPage(next);
@@ -1107,9 +1088,11 @@ function App() {
         : next === "payment-return"
           ? "/payment-return"
           : next === "home"
-            ? `${root}/`
-            : next === "product"
-              ? `${root}/product/${selectedProduct?.seoSlug ?? selectedProduct?.id ?? ""}`
+            ? "/"
+            : next === "shop"
+              ? "/shop"
+              : next === "product"
+              ? `/product/${selectedProduct?.seoSlug ?? selectedProduct?.id ?? ""}`
               : next === "affiliate-product"
                 ? affiliateProductUrl(
                     market,
@@ -1119,7 +1102,7 @@ function App() {
                   ? `${root}/design/${selectedDesign?.id ?? ""}`
                   : next === "request"
                     ? `${root}/request/${selectedDesign?.id ?? "custom"}`
-                    : `${root}/${next}`;
+                    : `/${next}`;
     window.history.pushState({}, "", targetPath);
     setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1131,7 +1114,7 @@ function App() {
     } catch {}
     setPage("shop");
     setInitialCategory(null);
-    window.history.pushState({}, "", `/${marketPath[value]}/shop`);
+    window.history.pushState({}, "", "/shop");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const add = (
@@ -1282,18 +1265,12 @@ function App() {
               market={market}
               affiliateProducts={affiliateProducts}
               affiliateOffers={affiliateOffers}
-              selectProduct={(p) => {
-                setSelectedProduct(p);
-                go("product");
-              }}
+              selectProduct={selectOwnedProduct}
             />
           )}
           {page === "shop" && (
             <Shop
-              selectProduct={(p) => {
-                setSelectedProduct(p);
-                go("product");
-              }}
+              selectProduct={selectOwnedProduct}
               add={add}
               initialCategory={initialCategory}
               market={market}
@@ -1301,20 +1278,7 @@ function App() {
               affiliateOffers={affiliateOffers}
             />
           )}
-          {page === "product" && selectedProduct && market !== "GH" && (
-            <section className="market-empty product-market-unavailable">
-              <span className="eyebrow">AVAILABLE IN GHANA</span>
-              <h1>This WearWise item is currently sold in Ghana.</h1>
-              <p>
-                For {marketNames[market]}, browse products with a retailer offer
-                verified for your destination.
-              </p>
-              <button className="btn btn-dark" onClick={() => go("shop")}>
-                Browse {marketNames[market]} picks
-              </button>
-            </section>
-          )}
-          {page === "product" && selectedProduct && market === "GH" && (
+          {page === "product" && selectedProduct && (
             <ProductDetail
               key={selectedProduct.id}
               product={selectedProduct}
@@ -1327,7 +1291,7 @@ function App() {
                 })
               }
               go={go}
-              selectProduct={setSelectedProduct}
+              selectProduct={selectOwnedProduct}
               activeImage={activeImage}
               setActiveImage={setActiveImage}
             />
@@ -1508,7 +1472,7 @@ function Home({
   affiliateOffers: AffiliateOffer[];
 }) {
   const { products } = useCatalog();
-  const ownedProducts = market === "GH" ? products : [];
+  const ownedProducts = products;
   const categories = Array.from(
     new Set(ownedProducts.map((product) => product.category)),
   );
@@ -1699,7 +1663,7 @@ function Shop({
   affiliateOffers: AffiliateOffer[];
 }) {
   const { products } = useCatalog();
-  const ownedProducts = market === "GH" ? products : [];
+  const ownedProducts = products;
   const marketAffiliates = affiliateProducts.flatMap((p) => {
     const offer = affiliateOffers.find(
       (o) => o.product_id === p.id && o.is_available,
@@ -1732,6 +1696,7 @@ function Shop({
   const [shuffled, setShuffled] = useState<Product[]>([]);
   const categories = [
     "All items",
+    "Affiliate products",
     ...Array.from(
       new Set([
         ...ownedProducts.map((p) => p.category),
@@ -1751,11 +1716,11 @@ function Shop({
     setShuffled(copy);
   }, [products]);
 
-  const source =
-    market === "GH" ? (shuffled.length > 0 ? shuffled : ownedProducts) : [];
+  const source = shuffled.length > 0 ? shuffled : ownedProducts;
 
-  const filtered = source
-    .filter(
+  const filtered = category === "Affiliate products"
+    ? []
+    : source.filter(
       (p) =>
         (category === "All items" || p.category === category) &&
         (p.name.toLowerCase().includes(query.toLowerCase()) ||
@@ -1769,7 +1734,7 @@ function Shop({
 
   const filteredAffiliates = marketAffiliates.filter(
     ({ product }) =>
-      (category === "All items" || product.category === category) &&
+      (category === "All items" || category === "Affiliate products") &&
       (product.name.toLowerCase().includes(query.toLowerCase()) ||
         product.category.toLowerCase().includes(query.toLowerCase()) ||
         product.brand.toLowerCase().includes(query.toLowerCase())),
@@ -1862,7 +1827,7 @@ function Shop({
               />
             ))}
             {filtered.length === 0 &&
-              (market === "GH" && filteredAffiliates.length === 0 ? (
+              (filtered.length === 0 && filteredAffiliates.length === 0 ? (
                 <p>No available products match this search.</p>
               ) : null)}
             {filteredAffiliates.map(({ product, offer }) => (
@@ -1874,10 +1839,10 @@ function Shop({
               />
             ))}
           </div>
-          {market !== "GH" && filteredAffiliates.length === 0 && (
+          {filteredAffiliates.length === 0 && filtered.length === 0 && (
             <div className="market-empty">
-              <h2>No affiliate picks available yet.</h2>
-              <p>Import or publish an affiliate product to show it here.</p>
+              <h2>No products available yet.</h2>
+              <p>Publish shop or affiliate products to show them here.</p>
             </div>
           )}
         </section>
