@@ -944,6 +944,7 @@ export default function AffiliateMarketing() {
         reportSource: programmes.find((row) => row.id === selectedProgram)
           ?.advertiser_name,
         mapping,
+        defaultCountry: "US",
       });
       say(
         `Import complete: ${result.imported} new, ${result.updated} updated, ${result.failed} failed. The selected file and mapping remain available so you can review or retry it.`,
@@ -985,6 +986,7 @@ export default function AffiliateMarketing() {
         action,
         programmeId: selectedProgram,
         maxRows: feedRowLimit,
+        defaultCountry: "US",
       });
       if (action === "test_feed") {
         setFeedHeaders(result.headers ?? []);

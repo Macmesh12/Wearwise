@@ -644,7 +644,7 @@ function App() {
     const named=(name:string,value:string)=>{let el=document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);if(!el){el=document.createElement("meta");el.name=name;document.head.appendChild(el)}el.content=value};
     const property=(name:string,value:string)=>{let el=document.head.querySelector<HTMLMetaElement>(`meta[property="${name}"]`);if(!el){el=document.createElement("meta");el.setAttribute("property",name);document.head.appendChild(el)}el.content=value};
     named("description",description);
-    const shouldIndex=!["admin","payment-return","cart","checkout","request","track","contact"].includes(page)&&(market==="GH"||shopMarkets.has(market))&&!(page==="product"&&market!=="GH")&&(page!=="affiliate-product"||affiliateOffers.some(o=>o.product_id===selectedAffiliateProduct?.id&&o.country_code===market&&o.status==="active"&&o.is_available&&o.last_verified_at&&Date.now()-new Date(o.last_verified_at).getTime()<90*86400000));
+    const shouldIndex=!["admin","payment-return","cart","checkout","request","track","contact"].includes(page)&&(market==="GH"||shopMarkets.has(market))&&!(page==="product"&&market!=="GH")&&(page!=="affiliate-product"||affiliateOffers.some(o=>o.product_id===selectedAffiliateProduct?.id&&o.status==="active"&&o.is_available));
     named("robots",shouldIndex?"index,follow":"noindex,follow");
     let canonicalLink=document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');if(!canonicalLink){canonicalLink=document.createElement("link");canonicalLink.rel="canonical";document.head.appendChild(canonicalLink)}canonicalLink.href=canonical;
     document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach(link=>link.remove());
@@ -780,7 +780,6 @@ function App() {
             </button>
           </nav>
           <div className="header-actions">
-            <label className="market-picker"><span>Shopping in</span><select aria-label="Shopping destination" value={market} onChange={e=>changeMarket(e.target.value as MarketCode)}>{(Object.keys(marketNames) as MarketCode[]).map(code=><option key={code} value={code}>{marketNames[code]}</option>)}</select></label>
             <button
               className="cart-btn"
               onClick={() => go("cart")}
@@ -857,7 +856,7 @@ function App() {
           {page === "affiliate-product" && selectedAffiliateProduct && (
             <AffiliateProductDetail
               product={selectedAffiliateProduct}
-              offer={affiliateOffers.find(o=>o.product_id===selectedAffiliateProduct.id&&o.country_code===market&&o.status==="active"&&o.is_available&&o.last_verified_at&&Date.now()-new Date(o.last_verified_at).getTime()<90*86400000)??null}
+              offer={affiliateOffers.find(o=>o.product_id===selectedAffiliateProduct.id&&o.status==="active"&&o.is_available)??null}
               market={market}
               go={go}
             />
@@ -1102,7 +1101,7 @@ function Home({
         </div>
       </section>
 
-      {affiliateProducts.some(p=>affiliateOffers.some(o=>o.product_id===p.id&&o.country_code===market&&o.is_available))&&<section className="section products-section"><SectionHead eyebrow="CURATED FROM TRUSTED RETAILERS" title="More to explore." action="View all" onAction={()=>go("shop")}/><div className="product-row">{affiliateProducts.map(p=>{const offer=affiliateOffers.find(o=>o.product_id===p.id&&o.country_code===market&&o.is_available);return offer?<AffiliateCard key={p.id} product={p} offer={offer} market={market}/>:null}).slice(0,4)}</div></section>}
+      {affiliateProducts.some(p=>affiliateOffers.some(o=>o.product_id===p.id&&o.is_available))&&<section className="section products-section"><SectionHead eyebrow="CURATED FROM TRUSTED RETAILERS" title="More to explore." action="View all" onAction={()=>go("shop")}/><div className="product-row">{affiliateProducts.map(p=>{const offer=affiliateOffers.find(o=>o.product_id===p.id&&o.is_available);return offer?<AffiliateCard key={p.id} product={p} offer={offer} market={market}/>:null}).slice(0,4)}</div></section>}
 
       <section className="manifesto">
         <span>DESIGNED IN GHANA</span>
@@ -1189,7 +1188,7 @@ function Shop({
 }) {
   const { products } = useCatalog();
   const ownedProducts=market==="GH"?products:[];
-  const marketAffiliates=affiliateProducts.flatMap(p=>{const offer=affiliateOffers.find(o=>o.product_id===p.id&&o.country_code===market&&o.is_available);return offer?[{product:p,offer}]:[]});
+  const marketAffiliates=affiliateProducts.flatMap(p=>{const offer=affiliateOffers.find(o=>o.product_id===p.id&&o.is_available);return offer?[{product:p,offer}]:[]});
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState(initialCategory ?? "All items");
   useEffect(()=>{setCategory(initialCategory??"All items")},[initialCategory,market]);
@@ -1277,7 +1276,7 @@ function Shop({
           </Filter>
         </aside>
         <section className="shop-results">
-          <div className="market-shop-heading"><span className="eyebrow">SHOPPING IN {marketNames[market].toUpperCase()}</span><p>{market==="GH"?"WearWise products and verified international picks.":`Only affiliate recommendations confirmed for ${marketNames[market]} are shown.`}</p></div>
+          <div className="market-shop-heading"><span className="eyebrow">WEARWISE SHOP</span><p>WearWise products and curated international picks.</p></div>
           {/* <div className="result-bar">
             <div className="featured-product">Featured Product</div>
             <button
@@ -1333,7 +1332,7 @@ function Shop({
             )}
             {filteredAffiliates.map(({product,offer})=><AffiliateCard key={`${product.id}-${offer.id}`} product={product} offer={offer} market={market}/>) }
           </div>
-          {market!=="GH"&&filteredAffiliates.length===0&&<div className="market-empty"><h2>No verified picks here yet.</h2><p>We’ll show retailer products when their availability for {marketNames[market]} has been confirmed.</p></div>}
+          {market!=="GH"&&filteredAffiliates.length===0&&<div className="market-empty"><h2>No affiliate picks available yet.</h2><p>Import or publish an affiliate product to show it here.</p></div>}
         </section>
       </div>
     </div>

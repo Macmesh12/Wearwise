@@ -646,7 +646,11 @@ Deno.serve(async (request) => {
     const record = parsed.records[i];
     const externalId = value(record, "advertiser_product_id");
     const name = value(record, "name");
-    const country = value(record, "country_code").toUpperCase();
+    const mappedCountry = value(record, "country_code").toUpperCase();
+    const defaultCountry = clean(input.defaultCountry, 10).toUpperCase() || "US";
+    const country = mappedCountry && countryCurrencies[mappedCountry]
+      ? mappedCountry
+      : defaultCountry;
     const key = `${externalId.toLowerCase()}|${country}`;
     if (externalId && country && processed.has(key)) {
       duplicates++;
@@ -693,7 +697,7 @@ Deno.serve(async (request) => {
       if (existing) {
         const { error } = await admin
           .from("affiliate_products")
-          .update(productFields)
+          .update({ ...productFields, status: "active" })
           .eq("id", existing.id);
         if (error)
           throw new Error("Could not update the existing affiliate product.");
@@ -718,7 +722,7 @@ Deno.serve(async (request) => {
             programme_id: programmeId,
             advertiser_product_id: externalId,
             slug: `${base.slice(0, 120)}-${suffix}`,
-            status: "pending_review",
+            status: "active",
           })
           .select("id")
           .single();
@@ -735,7 +739,8 @@ Deno.serve(async (request) => {
           value(record, "retailer_name") || programme.advertiser_name;
         const retailerUrl = value(record, "retailer_url");
         const trackingUrl = value(record, "tracking_url");
-        const available = isTrue(value(record, "is_available"));
+        const availabilityValue = value(record, "is_available");
+        const available = availabilityValue ? isTrue(availabilityValue) : true;
         const priceText = value(record, "price");
         const explicitCurrency = value(record, "currency_code").toUpperCase();
         if (explicitCurrency && explicitCurrency !== countryCurrencies[country])
@@ -779,7 +784,7 @@ Deno.serve(async (request) => {
                   ? (isoDate(value(record, "last_verified_at")) ??
                     new Date().toISOString())
                   : null,
-                status: "draft",
+                status: "active",
                 updated_at: new Date().toISOString(),
               },
               { onConflict: "product_id,country_code,retailer_name" },
